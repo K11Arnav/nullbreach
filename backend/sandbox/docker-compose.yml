@@ -1,0 +1,79 @@
+# ──────────────────────────────────────────────────────────────────────
+# nullbreach / nullbreach — Docker Sandbox
+# Network-isolated compose setup for exploit execution.
+#
+# Two hard rules:
+#   1. NO host volume mounts
+#   2. NO host network access (internal bridge only)
+# ──────────────────────────────────────────────────────────────────────
+
+services:
+  # ─── Target Application ────────────────────────────────────────────
+  target:
+    image: vulnerables/web-dvwa
+    container_name: nullbreach_target
+    restart: unless-stopped
+    environment:
+      - MYSQL_DATABASE=dvwa
+      - MYSQL_USER=dvwa
+      - MYSQL_PASSWORD=dvwa_p4ss
+      - MYSQL_ROOT_PASSWORD=root_p4ss
+    networks:
+      - sandbox_net
+    # NO host volume mounts — target runs fully isolated
+    # NO privileged mode
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  # ─── MySQL for DVWA ────────────────────────────────────────────────
+  db:
+    image: mysql:5.7
+    container_name: nullbreach_db
+    restart: unless-stopped
+    environment:
+      - MYSQL_DATABASE=dvwa
+      - MYSQL_USER=dvwa
+      - MYSQL_PASSWORD=dvwa_p4ss
+      - MYSQL_ROOT_PASSWORD=root_p4ss
+    networks:
+      - sandbox_net
+    # Data is ephemeral — no volumes
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  # ─── Juice Shop (alternate target) ─────────────────────────────────
+  juiceshop:
+    image: bkimminich/juice-shop
+    container_name: nullbreach_juiceshop
+    restart: unless-stopped
+    networks:
+      - sandbox_net
+    profiles:
+      - juiceshop   # Only starts when explicitly requested
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+# ─── Network Configuration ──────────────────────────────────────────
+networks:
+  sandbox_net:
+    driver: bridge
+    internal: true    # CRITICAL: no external internet access from sandbox
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.28.0.0/16
