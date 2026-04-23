@@ -2,7 +2,7 @@
 tools/nvd_client.py — Session 5: NVD/OSV Client with Cache-first Lookup
 
 Queries NVD API and OSV.dev for CVE data. Uses the TTL cache
-from cache/cve_cache.py to avoid redundant API calls.
+from cache to avoid redundant API calls.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from typing import Any, Optional
 
 import httpx
 
-from cache.cve_cache import CVECache, build_stack_fingerprint
+from cache import CVECache, build_stack_fingerprint
 from schemas.agent_outputs import CVE, Severity
 
 logger = logging.getLogger(__name__)

@@ -18,7 +18,10 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-import anthropic
+try:
+    from llm_client import get_llm_client
+except ImportError:
+    get_llm_client = None
 
 from memory.attack_memory import AttackMemoryStore
 from preflight.secret_scrubber import scrub_prompt_chunk
@@ -131,9 +134,17 @@ class Agent4ExecutorEvaluator:
         model: str = "claude-sonnet-4-20250514",
     ):
         self.memory = memory
-        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY", "")
+        self.api_key = api_key or os.getenv("LLM_API_KEY") or os.getenv("ANTHROPIC_API_KEY", "")
         self.model = model
-        self.client = anthropic.Anthropic(api_key=self.api_key) if self.api_key else None
+        
+        if get_llm_client:
+            try:
+                self.client = get_llm_client(self.api_key)
+            except Exception as e:
+                logger.warning(f"Failed to initialize LLM client: {e}")
+                self.client = None
+        else:
+            self.client = None
     
     def execute(
         self,
@@ -516,9 +527,24 @@ infrastructure (WAF, rate limiting, auth) blocked the attempt?
     ) -> RequestSpec:
         """Build an HTTP request from an exploit step."""
         target = step.target
+        # Check if target is just a path
         if not target.startswith("http"):
-            target = f"http://172.28.0.2:80{target}"
+            # Default to sandbox IP if just a path
+            ip = os.getenv("TARGET_IP", "172.28.0.2")
+            port = os.getenv("TARGET_PORT", "80")
+            target = f"http://{ip}:{port}{target}"
         
+        # Priority 1: Use explicit dynamic fields from Agent 3
+        if hasattr(step, "payload") and (step.payload or step.parameters or step.headers or step.method != "GET"):
+            return RequestSpec(
+                method=step.method,
+                url=target,
+                headers=step.headers or None,
+                params=step.parameters,
+                body=step.payload,
+            )
+
+        # Priority 2: Fallback to semi-hardcoded family templates
         method = "GET"
         body = None
         headers: dict[str, str] = {}

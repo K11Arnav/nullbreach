@@ -1,0 +1,33 @@
+{
+  "scan_id": "3d15d78c-8b6a-44fc-ab66-11a91bd0797b",
+  "node_name": "preflight",
+  "timestamp": "2026-04-23T18:06:45.553551+00:00",
+  "state": {
+    "scan_id": "3d15d78c-8b6a-44fc-ab66-11a91bd0797b",
+    "repo_path": "/tmp/nullbreach_clones/disl_miniproject_3732e1b6",
+    "max_loops": 5,
+    "memory_backend": "sqlite",
+    "agent1_output": null,
+    "agent2_output": null,
+    "agent3_output": null,
+    "agent4_output": null,
+    "agent5_output": null,
+    "agent6_output": null,
+    "approved_findings": null,
+    "dismissed_findings": null,
+    "current_loop": 0,
+    "should_retry": false,
+    "retry_context": null,
+    "best_strategy_score": 1.0,
+    "loop_exit_reason": null,
+    "triage_approved": false,
+    "secrets_redacted_count": 0,
+    "checkpoint_enabled": true,
+    "delta_baseline_scan_id": null,
+    "emit_fn": {
+      "__type__": "function"
+    },
+    "errors": [],
+    "completed": false
+  }
+}

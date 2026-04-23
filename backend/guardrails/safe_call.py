@@ -51,10 +51,11 @@ BLOCKED_PATH_PATTERNS = [
 ]
 
 # URL patterns that should never be in an exploit payload
+# NOTE: sandbox subnet (172.28.0.0/16), localhost, and 127.0.0.1 are ALLOWED
+# because those are the legitimate exploit targets inside the sandbox.
 BLOCKED_URL_PATTERNS = [
-    re.compile(r"https?://(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)", re.I),
-    # Internal IPs are allowed for SSRF testing — but NOT these specifics:
-    re.compile(r"https?://localhost:\d+/admin", re.I),  # admin panels
+    re.compile(r"https?://169\.254\.169\.254", re.I),  # cloud metadata endpoint (AWS/GCP)
+    re.compile(r"https?://metadata\.google\.internal", re.I),  # GCP metadata
 ]
 
 

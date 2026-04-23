@@ -21,7 +21,7 @@ import logging
 import os
 import sys
 from datetime import datetime, timezone
-from typing import Any, TypedDict, Optional
+from typing import Any, TypedDict, Optional, Callable, TypeVar, Type
 
 from schemas.agent_outputs import (
     Agent1Output,
@@ -84,6 +84,9 @@ class PipelineState(TypedDict, total=False):
     # Delta baseline
     delta_baseline_scan_id: Optional[str]
 
+    # Callbacks
+    emit_fn: Optional[Callable[[str, str, dict], None]]
+
     # Error tracking
     errors: list[str]
 
@@ -98,6 +101,7 @@ def create_initial_state(
     memory_backend: str = "sqlite",
     checkpoint_enabled: bool = True,
     delta_baseline_scan_id: Optional[str] = None,
+    emit_fn: Optional[Callable[[str, str, dict], None]] = None,
 ) -> PipelineState:
     """Create the initial pipeline state."""
     return PipelineState(
@@ -122,6 +126,7 @@ def create_initial_state(
         secrets_redacted_count=0,
         checkpoint_enabled=checkpoint_enabled,
         delta_baseline_scan_id=delta_baseline_scan_id,
+        emit_fn=emit_fn,
         errors=[],
         completed=False,
     )
@@ -157,6 +162,13 @@ def _emit(msg: str, style: str = "dim") -> None:
         print(f"  {msg}", file=sys.stderr)
 
 
+def _signal(state: PipelineState, agent_code: str, message: str, detail: str = "", type: str = "info"):
+    """Signal an event to both console and frontend."""
+    if state.get("emit_fn"):
+        state["emit_fn"](agent_code, type, {"message": message, "detail": detail})
+    _emit(f"{agent_code}: {message}", "cyan" if type == "info" else "yellow")
+
+
 # ─────────────────────────────────────────────────────────────
 # Node Functions
 # ─────────────────────────────────────────────────────────────
@@ -171,7 +183,7 @@ def run_preflight(state: PipelineState) -> PipelineState:
     # Hard check — process exits if NULLBREACH_SANDBOX is not set
     enforce_sandbox_mode()
 
-    _emit("Pre-flight: validating repository…", "cyan")
+    _signal(state, "PF", "Pre-flight: validating repository…")
 
     config = PreflightConfig(
         max_uncompressed_mb=int(os.getenv("MAX_UNCOMPRESSED_MB", "500")),
@@ -179,6 +191,8 @@ def run_preflight(state: PipelineState) -> PipelineState:
     )
 
     validation = validate_repo(state["repo_path"], config)
+    if validation.resolved_path:
+        state["repo_path"] = validation.resolved_path
 
     if not validation.safe:
         state["errors"] = state.get("errors", []) + ["Pre-flight validation failed"]
@@ -202,7 +216,7 @@ def run_agent1(state: PipelineState) -> PipelineState:
     from agents.agent1_context_intel import Agent1ContextIntel
     from guardrails.safe_call import safe_agent_call
 
-    _emit("Agent 1: Scanning codebase structure + querying CVEs…", "cyan")
+    _signal(state, "agent1", "Scanning codebase structure + querying CVEs…")
     agent = Agent1ContextIntel()
     state["agent1_output"] = safe_agent_call(
         agent.run, Agent1Output, "agent1",
@@ -226,7 +240,7 @@ def run_agent2(state: PipelineState) -> PipelineState:
     from agents.agent2_vuln_analyst import Agent2VulnAnalyst
     from guardrails.safe_call import safe_agent_call
 
-    _emit("Agent 2: Running static analysis + hypothesis generation…", "cyan")
+    _signal(state, "agent2", "Running static analysis + hypothesis generation…")
     agent = Agent2VulnAnalyst()
     state["agent2_output"] = safe_agent_call(
         agent.analyze, Agent2Output, "agent2",
@@ -236,6 +250,16 @@ def run_agent2(state: PipelineState) -> PipelineState:
     )
 
     out = state["agent2_output"]
+    
+    # Emit findings to frontend
+    if state.get("emit_fn"):
+        for h in out.hypotheses:
+            state["emit_fn"]("agent2", "finding", {
+                "message": f"Hypothesis: {h.hypothesis[:100]}…",
+                "detail": f"Severity: {h.severity.value.upper()} | {h.attack_surface}",
+                "payload": h.model_dump()
+            })
+
     _emit(
         f"Agent 2 ✓ — {len(out.hypotheses)} hypotheses from "
         f"{len(out.static_findings)} static findings "
@@ -253,7 +277,8 @@ def run_triage_gate(state: PipelineState) -> PipelineState:
 
     _emit("Triage gate: awaiting human decisions…", "yellow bold")
 
-    gate = HumanApprovalGate()
+    auto_approve = os.getenv("AUTO_APPROVE", "false").lower() in ("true", "1", "yes")
+    gate = HumanApprovalGate(auto_approve=auto_approve)
     agent2 = Agent2VulnAnalyst()
 
     # Surface triage
@@ -320,7 +345,7 @@ def run_agent3(state: PipelineState) -> PipelineState:
     from guardrails.safe_call import safe_agent_call
 
     loop = state.get("current_loop", 0)
-    _emit(f"Agent 3: Planning exploit strategies (loop {loop + 1})…", "cyan")
+    _signal(state, "A3", f"Agent 3: Planning exploit strategies (loop {loop + 1})…")
 
     memory = create_memory_store(state.get("memory_backend", "sqlite"))
     agent = Agent3StrategyPlanner(memory=memory)
@@ -356,7 +381,7 @@ def run_agent4(state: PipelineState) -> PipelineState:
     from memory.attack_memory import create_memory_store
     from guardrails.safe_call import safe_agent_call
 
-    _emit("Agent 4: Executing exploit plans…", "cyan")
+    _signal(state, "A4", "Agent 4: Executing exploit plans…")
 
     memory = create_memory_store(state.get("memory_backend", "sqlite"))
     agent = Agent4ExecutorEvaluator(memory=memory)
@@ -386,7 +411,7 @@ def run_agent5(state: PipelineState) -> PipelineState:
     from gate.human_approval import HumanApprovalGate
     from guardrails.safe_call import safe_agent_call
 
-    _emit("Agent 5: Generating patches with break-risk analysis…", "cyan")
+    _signal(state, "A5", "Agent 5: Generating patches with break-risk analysis…")
     agent = Agent5PatchGenerator()
 
     # Gather hypotheses
@@ -403,7 +428,8 @@ def run_agent5(state: PipelineState) -> PipelineState:
     )
 
     # Approve patches through human gate
-    gate = HumanApprovalGate()
+    auto_approve = os.getenv("AUTO_APPROVE", "false").lower() in ("true", "1", "yes")
+    gate = HumanApprovalGate(auto_approve=auto_approve)
     for patch in state["agent5_output"].patches:
         gate.approve_patch(patch)
 
@@ -423,7 +449,7 @@ def run_agent6(state: PipelineState) -> PipelineState:
     from memory.scan_history import ScanHistory
     from guardrails.safe_call import safe_agent_call
 
-    _emit("Agent 6: Running validation + generating report…", "cyan")
+    _signal(state, "agent6", "Running final validation + generating audit report…")
 
     memory = create_memory_store(state.get("memory_backend", "sqlite"))
     history = ScanHistory()

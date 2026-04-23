@@ -26,7 +26,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-import anthropic
+try:
+    from llm_client import get_llm_client
+except ImportError:
+    get_llm_client = None
 
 from preflight.secret_scrubber import scrub_prompt_chunk
 from schemas.agent_outputs import (
@@ -142,9 +145,17 @@ class Agent5PatchGenerator:
         api_key: Optional[str] = None,
         model: str = "claude-sonnet-4-20250514",
     ):
-        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY", "")
+        self.api_key = api_key or os.getenv("LLM_API_KEY") or os.getenv("ANTHROPIC_API_KEY", "")
         self.model = model
-        self.client = anthropic.Anthropic(api_key=self.api_key) if self.api_key else None
+        
+        if get_llm_client:
+            try:
+                self.client = get_llm_client(self.api_key)
+            except Exception as e:
+                logger.warning(f"Failed to initialize LLM client: {e}")
+                self.client = None
+        else:
+            self.client = None
     
     def generate(
         self,

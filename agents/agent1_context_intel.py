@@ -21,9 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-import anthropic
-
-from cache.cve_cache import CVECache, build_stack_fingerprint
+from cache import CVECache, build_stack_fingerprint
 from preflight.secret_scrubber import scrub_prompt_chunk
 from preflight.token_limiter import estimate_tokens
 from schemas.agent_outputs import (
@@ -36,6 +34,11 @@ from schemas.agent_outputs import (
     get_tool_for_agent,
 )
 from tools.nvd_client import NVDClient
+
+try:
+    from llm_client import get_llm_client
+except ImportError:
+    get_llm_client = None
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +60,14 @@ PACKAGE_FILES = {
     "composer.json": "php",
     "Dockerfile": "docker",
     "docker-compose.yml": "docker",
+    "CMakeLists.txt": "cpp",
+    "Makefile": "cpp",
+    "slowapi": "python",
+    "flask-limiter": "python",
+    "express-rate-limit": "nodejs",
+    "openai": "python",
+    "langchain": "python",
+    "anthropic": "python",
 }
 
 IMPORT_PATTERNS = {
@@ -84,15 +95,43 @@ IMPORT_PATTERNS = {
         (re.compile(r"require\(['\"]child_process['\"]\)", re.M), "child_process", "runtime"),
         (re.compile(r"require\(['\"]eval['\"]\)", re.M), "eval", "runtime"),
     ],
+    "cpp": [
+        (re.compile(r"#include\s*<[a-z0-9_./]+>", re.M | re.I), "stl", "runtime"),
+        (re.compile(r"#include\s*[\"']boost/[a-z0-9_./]+[\"']", re.M | re.I), "boost", "library"),
+        (re.compile(r"using\s+namespace\s+std", re.M), "cpp_std", "runtime"),
+    ],
 }
 
 # Risky code patterns for AST-like analysis (regex-based for speed)
 RISK_PATTERNS = {
     "sql_injection": [
-        re.compile(r"(?:execute|cursor\.execute|query)\s*\(\s*[\"'].*%[sd]", re.M | re.I),
+        re.compile(r"(?:execute|cursor\.execute|query|run)\s*\(\s*[\"'].*%[sd]", re.M | re.I),
         re.compile(r"(?:execute|query)\s*\(\s*f[\"']", re.M),
         re.compile(r"\.format\(.*\).*(?:SELECT|INSERT|UPDATE|DELETE)", re.M | re.I),
         re.compile(r"\+\s*['\"].*(?:SELECT|INSERT|UPDATE|DELETE)", re.M | re.I),
+        re.compile(r"FROM\s+\w+\s+WHERE\s+\w+\s*=\s*\$1", re.M | re.I), # Parametrized is good but checking raw concat
+    ],
+    "prompt_injection": [
+        re.compile(r"(?:prompt|template|content)\s*[:=]\s*.*\{.*\}", re.M),
+        re.compile(r"(?:f[\"']|[\"'])\s*Instruction:\s*.*\+\s*\w+", re.M | re.I),
+        re.compile(r"(?:openai|anthropic|langchain).*(?:create|invoke|run)\(.*\+", re.M | re.I),
+    ],
+    "ssrf": [
+        re.compile(r"(?:requests|axios|httpx|http)\.(?:get|post|request)\s*\(\s*(?:\w+|f[\"']|[\"']\+)", re.M | re.I),
+        re.compile(r"(?:urllib\.request\.urlopen|httpClient\.Get)\s*\(\s*\w+", re.M | re.I),
+    ],
+    "path_traversal": [
+        re.compile(r"(?:open|os\.path\.join|fs\.readFile|fs\.readFileSync)\s*\(\s*(?:\w+|f[\"']|[\"']\+)", re.M | re.I),
+        re.compile(r"send_file\s*\(\s*(?:\w+|f[\"']|[\"']\+)", re.M | re.I),
+    ],
+    "broken_access_control": [
+        re.compile(r"@(?:app|router)\.(?:get|post|put|delete)\s*\(\s*[\"']/(?:admin|config|settings|internal|debug|test)", re.M | re.I),
+        re.compile(r"context\.user\s*==\s*['\"]admin['\"]", re.M | re.I),
+    ],
+    "insecure_config": [
+        re.compile(r"debug\s*=\s*(?:True|true|1)", re.I),
+        re.compile(r"ALLOWED_HOSTS\s*=\s*\[[\"']\*[\"']\]", re.M),
+        re.compile(r"CORS_ORIGIN_ALLOW_ALL\s*=\s*True", re.I),
     ],
     "command_injection": [
         re.compile(r"os\.system\s*\(", re.M),
@@ -160,11 +199,19 @@ class Agent1ContextIntel:
         nvd_client: Optional[NVDClient] = None,
         cve_cache: Optional[CVECache] = None,
     ):
-        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY", "")
+        self.api_key = api_key or os.getenv("LLM_API_KEY") or os.getenv("ANTHROPIC_API_KEY", "")
         self.model = model
-        self.client = anthropic.Anthropic(api_key=self.api_key) if self.api_key else None
         self.nvd_client = nvd_client or NVDClient(cache=cve_cache or CVECache())
         self._executor = ThreadPoolExecutor(max_workers=2)
+        
+        if get_llm_client:
+            try:
+                self.client = get_llm_client(self.api_key)
+            except Exception as e:
+                logger.warning(f"Failed to initialize LLM client: {e}")
+                self.client = None
+        else:
+            self.client = None
     
     def run(self, scan_id: str, repo_path: str) -> Agent1Output:
         """
@@ -216,7 +263,7 @@ class Agent1ContextIntel:
         if self.client:
             try:
                 enriched_data = self._llm_enrich(
-                    tech_stack, ast_insights, entry_points,
+                    scan_id, tech_stack, ast_insights, entry_points,
                     cve_matches, repo_path,
                 )
                 if enriched_data:
@@ -550,6 +597,7 @@ class Agent1ContextIntel:
     
     def _llm_enrich(
         self,
+        scan_id: str,
         tech_stack: list[TechStackItem],
         ast_insights: list[ASTInsight],
         entry_points: list[str],
@@ -595,8 +643,15 @@ Based on this context:
 2. What additional security-relevant code patterns should we investigate?
 3. What is the overall security posture assessment?
 
-Return the final enriched context using the submit_context_analysis tool.
-""").content
+Return your analysis as a JSON object with these fields:
+- scan_id: "{scan_id}"
+- tech_stack: array of {{name, version, confidence}}
+- cve_matches: array of {{cve_id, severity, description}}
+- ast_insights: array of {{file, line, pattern, severity}}
+- file_manifest: {{total_files, total_lines, languages}}
+
+Respond with only JSON, no explanation.
+""")
         
         try:
             tool = get_tool_for_agent("agent1_context_intel")
@@ -611,6 +666,9 @@ Return the final enriched context using the submit_context_analysis tool.
             for block in response.content:
                 if block.type == "tool_use" and block.name == "submit_context_analysis":
                     return block.input
+        except (TypeError, AttributeError):
+            # Client not initialized - skip LLM enrichment
+            logger.info("No LLM client - skipping LLM enrichment")
         except Exception as e:
             logger.warning("LLM enrichment failed: %s", e)
         

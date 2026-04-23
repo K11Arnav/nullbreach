@@ -144,10 +144,24 @@ function Dashboard({ onStartScan }) {
   const [repoInput, setRepoInput] = useState("");
   const [launching, setLaunching] = useState(false);
 
-  const handleLaunch = () => {
+  const handleLaunch = async () => {
     if (!repoInput.trim()) return;
     setLaunching(true);
-    setTimeout(() => { setLaunching(false); onStartScan(); }, 900);
+    
+    try {
+      const res = await fetch("http://localhost:8000/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repo_path: repoInput, max_loops: 5, sandbox: true })
+      });
+      const data = await res.json();
+      setLaunching(false);
+      onStartScan(data.scan_id, repoInput);
+    } catch (e) {
+      console.error("Scan failed to launch", e);
+      setLaunching(false);
+      alert("Failed to connect to backend. Make sure it is running on port 8000.");
+    }
   };
 
   return (
@@ -266,32 +280,57 @@ function Dashboard({ onStartScan }) {
 
 // ─── LIVE STREAM ─────────────────────────────────────────────────────────────
 
-function LiveStream({ onTriageReady }) {
-  const [count, setCount] = useState(0);
-  const [cotLine, setCotLine] = useState(0);
-  const [cotGo, setCotGo] = useState(false);
+function LiveStream({ scanId, repoPath, onTriageReady }) {
+  const [events, setEvents] = useState([]);
+  const [activeAgents, setActiveAgents] = useState(PIPELINE_AGENTS.map(a => ({ ...a, done: false, active: false })));
+  const [cotLines, setCotLines] = useState([]);
   const [done, setDone] = useState(false);
   const bottomRef = useRef(null);
 
   useEffect(() => {
-    let i = 0;
-    const t = setInterval(() => {
-      if (i < mockAgentEvents.length) { setCount(i + 1); if (i === 6) setCotGo(true); i++; }
-      else { clearInterval(t); setTimeout(() => setDone(true), 500); }
-    }, 450);
-    return () => clearInterval(t);
-  }, []);
+    if (!scanId) return;
 
-  useEffect(() => {
-    if (!cotGo) return;
-    let c = 0;
-    const t = setInterval(() => {
-      if (c < COT_LINES.length) { setCotLine(c + 1); c++; } else clearInterval(t);
-    }, 400);
-    return () => clearInterval(t);
-  }, [cotGo]);
+    const eventSource = new EventSource(`http://localhost:8000/scan/${scanId}/events`);
+    
+    eventSource.onmessage = (event) => {
+      const parsed = JSON.parse(event.data);
+      if (parsed.type === "agent_event") {
+        const ev = parsed.data;
+        setEvents(prev => [...prev, { ...ev, id: Math.random().toString(36) }]);
+        
+        // Update pipeline state
+        setActiveAgents(prev => prev.map(a => {
+          if (a.code === ev.agentCode) return { ...a, active: true, done: false };
+          // If a later agent is active, assume previous ones are done
+          const agentOrder = ["PF", "A1", "A2", "A3", "A4", "A5", "A6"];
+          const currentIdx = agentOrder.indexOf(ev.agentCode);
+          const thisIdx = agentOrder.indexOf(a.code);
+          
+          if (thisIdx < currentIdx) return { ...a, done: true, active: false };
+          if (thisIdx > currentIdx) return { ...a, done: false, active: false };
+          return a;
+        }));
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [count, cotLine]);
+        if (ev.type === "finding") {
+            setCotLines(prev => [...prev, `Thinking: Found potential vulnerability... ${ev.message}`]);
+        }
+      } else if (parsed.type === "scan_completed") {
+        setDone(true);
+        eventSource.close();
+      } else if (parsed.type === "scan_failed") {
+        setEvents(prev => [...prev, { id: "err", timestamp: "--:--", agent: "System", agentCode: "ERR", type: "error", message: "Scan failed", detail: parsed.data.error }]);
+        eventSource.close();
+      }
+    };
+
+    eventSource.onerror = () => {
+      eventSource.close();
+    };
+
+    return () => eventSource.close();
+  }, [scanId]);
+
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [events, cotLines]);
 
   return (
     <div style={{ padding: "40px 24px", maxWidth: "1100px", margin: "0 auto", animation: "fadeUp 0.5s ease" }}>
@@ -301,7 +340,7 @@ function LiveStream({ onTriageReady }) {
             <span style={{ fontSize: "11px", color: "#EF4444", fontWeight: "600" }}>ACTIVE SCAN · PIPELINE BUSY</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          {PIPELINE_AGENTS.map((a, i) => (
+          {activeAgents.map((a, i) => (
             <div key={a.code} style={{ flex: 1, display: "flex", alignItems: "center", gap: "8px" }}>
               <div style={{ 
                 width: "100%", 
@@ -313,12 +352,11 @@ function LiveStream({ onTriageReady }) {
               }}>
                 {a.active && <div className="loading-bar" style={{ position: "absolute", inset: 0, background: "#EF4444", animation: "loading 2s infinite" }} />}
               </div>
-              {i === PIPELINE_AGENTS.length - 1 ? null : null}
             </div>
           ))}
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", marginTop: "12px" }}>
-          {PIPELINE_AGENTS.map(a => (
+          {activeAgents.map(a => (
             <div key={a.code} style={{ width: "80px", textAlign: "center" }}>
               <div style={{ fontSize: "10px", fontWeight: "700", color: a.active ? "#EF4444" : "#71717A" }}>{a.code}</div>
               <div style={{ fontSize: "9px", color: "#3F3F46", marginTop: "2px" }}>{a.name}</div>
@@ -338,18 +376,16 @@ function LiveStream({ onTriageReady }) {
             </div>
           </div>
           <div style={{ flex: 1, overflowY: "auto", padding: "16px" }}>
-            {mockAgentEvents.map((ev, i) => (
+            {events.map((ev, i) => (
               <div key={ev.id} style={{ 
                 display: "flex", 
                 gap: "16px", 
                 padding: "12px 0", 
                 borderBottom: "1px solid #18181B", 
-                opacity: i < count ? 1 : 0, 
-                transform: i < count ? "none" : "translateY(10px)",
-                transition: "all 0.4s cubic-bezier(0.4, 0, 0.2, 1)"
+                animation: "fadeUp 0.4s cubic-bezier(0.4, 0, 0.2, 1)"
               }}>
                 <span style={{ fontSize: "11px", color: "#3F3F46", minWidth: "55px", fontFamily: "JetBrains Mono" }}>{ev.timestamp}</span>
-                <span style={{ fontSize: "10px", padding: "2px 6px", borderRadius: "4px", background: "#18181B", color: AGENT_COLORS[ev.agentCode], border: `1px solid #27272A`, fontWeight: "700", textAlign: "center", height: "fit-content" }}>{ev.agentCode}</span>
+                <span style={{ fontSize: "10px", padding: "2px 6px", borderRadius: "4px", background: "#18181B", color: AGENT_COLORS[ev.agentCode] || "#71717A", border: `1px solid #27272A`, fontWeight: "700", textAlign: "center", height: "fit-content" }}>{ev.agentCode}</span>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: "13px", color: ev.type === "finding" ? "#FACC15" : ev.type === "warn" ? "#F97316" : "#F4F4F5", fontWeight: "500" }}>{ev.message}</div>
                   {ev.detail && <div style={{ fontSize: "12px", color: "#71717A", marginTop: "4px", lineHeight: "1.6" }}>{ev.detail}</div>}
@@ -365,9 +401,9 @@ function LiveStream({ onTriageReady }) {
                 borderRadius: "8px",
                 animation: "fadeUp 0.5s ease"
               }}>
-                <div style={{ fontSize: "14px", color: "#22C55E", fontWeight: "600", marginBottom: "8px" }}>Triage Phase Ready</div>
-                <p style={{ fontSize: "12px", color: "#A1A1AA", marginBottom: "16px" }}>3 high-confidence vulnerabilities discovered. Human validation required to escalate to exploit phase.</p>
-                <button onClick={onTriageReady} style={{ background: "#22C55E", border: "none", borderRadius: "6px", padding: "8px 16px", color: "#fff", fontSize: "13px", fontWeight: "600", cursor: "pointer" }}>Open Triage Gate</button>
+                <div style={{ fontSize: "14px", color: "#22C55E", fontWeight: "600", marginBottom: "8px" }}>Scan Complete</div>
+                <p style={{ fontSize: "12px", color: "#A1A1AA", marginBottom: "16px" }}>The autonomous pipeline has finished the assessment. You can now review the findings.</p>
+                <button onClick={onTriageReady} style={{ background: "#22C55E", border: "none", borderRadius: "6px", padding: "8px 16px", color: "#fff", fontSize: "13px", fontWeight: "600", cursor: "pointer" }}>View Results</button>
               </div>
             )}
             <div ref={bottomRef} />
@@ -380,12 +416,12 @@ function LiveStream({ onTriageReady }) {
             <div style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "11px", color: "#A1A1AA", background: "#000", padding: "6px 10px", borderRadius: "4px", border: "1px solid #27272A" }}>
                 <span>A2 Analyst</span>
                 <span style={{ color: "#3F3F46" }}>/</span>
-                <span>Finding #f1</span>
+                <span>Active Reasoning</span>
             </div>
           </div>
           
           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            {COT_LINES.slice(0, cotLine).map((line, i) => (
+            {cotLines.map((line, i) => (
               <div key={i} style={{ 
                 fontSize: "12px", 
                 color: "#71717A", 
@@ -399,14 +435,7 @@ function LiveStream({ onTriageReady }) {
             ))}
           </div>
 
-          {!cotGo && <div style={{ fontSize: "12px", color: "#3F3F46", fontStyle: "italic", marginTop: "20px" }}>Initializing deductive reasoning loop...</div>}
-          
-          {cotLine >= COT_LINES.length && cotLine > 0 && (
-            <div style={{ marginTop: "32px", paddingTop: "24px", borderTop: "1px solid #27272A" }}>
-              <ConfBar value={0.91} color="#EAB308" label="Static Code Confidence" />
-              <ConfBar value={0.78} color="#EF4444" label="Probability of Exploit" />
-            </div>
-          )}
+          {cotLines.length === 0 && <div style={{ fontSize: "12px", color: "#3F3F46", fontStyle: "italic", marginTop: "20px" }}>Monitoring reasoning loop...</div>}
         </div>
       </div>
       <style>{`
@@ -420,15 +449,33 @@ function LiveStream({ onTriageReady }) {
   );
 }
 
+
 // ─── TRIAGE GATE ─────────────────────────────────────────────────────────────
 
-function FindingCard({ finding, index, onApprove, onDismiss, onContext }) {
+function FindingCard({ scanId, finding, index, onDecision }) {
   const [open, setOpen] = useState(index === 0);
   const [ctxInput, setCtxInput] = useState("");
   const [showCtx, setShowCtx] = useState(false);
   const [reEval, setReEval] = useState(null);
   const [evaling, setEvaling] = useState(false);
-  const done = finding.status !== "pending";
+  const [status, setStatus] = useState(finding.user_decision || "pending");
+  const done = status !== "pending";
+
+  const handleDecision = async (decision) => {
+    setEvaling(true);
+    try {
+      await fetch(`http://localhost:8000/scan/${scanId}/finding/${finding.hypothesis_id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: decision, context: ctxInput })
+      });
+      setStatus(decision);
+      onDecision(finding.hypothesis_id, decision);
+    } catch (e) {
+      console.error("Decision failed", e);
+    }
+    setEvaling(false);
+  };
 
   const submit = () => {
     if (!ctxInput.trim()) return;
@@ -450,66 +497,28 @@ function FindingCard({ finding, index, onApprove, onDismiss, onContext }) {
       transition: "all 0.3s ease"
     }}>
       <div onClick={() => setOpen(!open)} style={{ display: "flex", alignItems: "center", gap: "16px", padding: "16px 20px", cursor: "pointer", background: open ? "#18181B40" : "transparent" }}>
-        <SevBadge label={finding.severity} color={SEV_COLOR[finding.severity]} />
-        <span style={{ fontSize: "14px", color: "#F4F4F5", flex: 1, fontWeight: "500" }}>{finding.hypothesis}</span>
-        <span style={{ fontSize: "11px", color: "#71717A", fontFamily: "JetBrains Mono" }}>{finding.attackSurface}</span>
-        {done && <span style={{ fontSize: "11px", color: finding.status === "approved" ? "#22C55E" : "#71717A" }}>{finding.status === "approved" ? "Approved" : "Dismissed"}</span>}
+        <SevBadge label={finding.severity} color={SEV_COLOR[finding.severity?.toLowerCase()] || "#71717A"} />
+        <span style={{ fontSize: "14px", color: "#F4F4F5", flex: 1, fontWeight: "500" }}>{finding.hypothesis_id}</span>
+        <span style={{ fontSize: "11px", color: "#71717A", fontFamily: "JetBrains Mono" }}>{finding.attack_surface}</span>
+        {done && <span style={{ fontSize: "11px", color: status === "exploit" ? "#22C55E" : "#71717A" }}>{status === "exploit" ? "Approved" : "Dismissed"}</span>}
         <span style={{ color: "#3F3F46", fontSize: "18px", width: "20px", textAlign: "center" }}>{open ? "−" : "+"}</span>
       </div>
 
       {open && (
         <div style={{ padding: "0 20px 20px" }}>
+          <div style={{ marginBottom: "16px", fontSize: "13px", color: "#A1A1AA", lineHeight: "1.6" }}>{finding.summary}</div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "20px" }}>
             <div style={{ background: "#000", border: "1px solid #27272A", borderRadius: "8px", padding: "16px" }}>
-              <ConfBar value={finding.staticConfidence} color="#EAB308" label="Analysis Depth" />
-              <ConfBar value={finding.exploitabilityConfidence} color="#EF4444" label="Reachability" />
-            </div>
-            <div style={{ background: "#000", border: "1px solid #27272A", borderRadius: "8px", padding: "16px" }}>
-              <div style={{ fontSize: "11px", color: "#71717A", textTransform: "uppercase", marginBottom: "10px", fontWeight: "600" }}>Execution Path</div>
-              {finding.dataFlowTrace.map((step, i) => (
-                <div key={i} style={{ display: "flex", gap: "8px", marginBottom: "4px" }}>
-                  <span style={{ fontSize: "11px", color: "#3F3F46" }}>{i + 1}.</span>
-                  <span style={{ fontSize: "12px", color: i === finding.dataFlowTrace.length - 1 ? "#EF4444" : "#A1A1AA", fontFamily: "JetBrains Mono" }}>{step}</span>
-                </div>
-              ))}
+              <ConfBar value={finding.confidence?.static_confidence || 0} color="#EAB308" label="Analysis Depth" />
+              <ConfBar value={finding.confidence?.exploitability_confidence || 0} color="#EF4444" label="Reachability" />
             </div>
           </div>
-
-          <div style={{ background: "#052e1620", border: "1px solid #16653440", borderRadius: "8px", padding: "16px", marginBottom: "20px" }}>
-            <div style={{ fontSize: "11px", color: "#22C55E", fontWeight: "700", textTransform: "uppercase", marginBottom: "6px" }}>Negative Case Analysis</div>
-            <p style={{ fontSize: "13px", color: "#22C55E", opacity: 0.8, lineHeight: "1.6" }}>{finding.whyNotVulnerable}</p>
-          </div>
-
-          {reEval && (
-            <div style={{ 
-              background: "#450a0a20", 
-              border: "1px solid #991b1b40", 
-              borderRadius: "8px", 
-              padding: "16px", 
-              marginBottom: "20px",
-              animation: "fadeUp 0.3s ease" 
-            }}>
-              <div style={{ fontSize: "11px", color: "#EF4444", fontWeight: "700", textTransform: "uppercase", marginBottom: "6px" }}>Analyst Re-evaluation</div>
-              <p style={{ fontSize: "13px", color: "#EF4444", opacity: 0.8, lineHeight: "1.6" }}>{reEval.text}</p>
-            </div>
-          )}
-
-          {showCtx && !reEval && (
-            <div style={{ marginBottom: "20px" }}>
-              <textarea value={ctxInput} onChange={e => setCtxInput(e.target.value)} placeholder="Add context to influence the analyst's decision..." rows={3}
-                style={{ width: "100%", background: "#000", border: "1px solid #27272A", borderRadius: "8px", padding: "12px", color: "#F4F4F5", fontSize: "13px", outline: "none", resize: "none" }} />
-              <button onClick={submit} disabled={!ctxInput.trim() || evaling}
-                style={{ marginTop: "10px", background: "#18181B", border: "1px solid #27272A", borderRadius: "6px", padding: "8px 16px", color: "#F4F4F5", fontSize: "12px", cursor: "pointer" }}>
-                {evaling ? "Processing..." : "Submit Context"}
-              </button>
-            </div>
-          )}
 
           {!done && !evaling && (
             <div style={{ display: "flex", gap: "10px" }}>
-              <button onClick={onApprove} style={{ background: "#EF4444", border: "none", borderRadius: "6px", padding: "10px 20px", color: "#fff", fontSize: "13px", fontWeight: "600", cursor: "pointer" }}>Approve for Exploit</button>
+              <button onClick={() => handleDecision("exploit")} style={{ background: "#EF4444", border: "none", borderRadius: "6px", padding: "10px 20px", color: "#fff", fontSize: "13px", fontWeight: "600", cursor: "pointer" }}>Approve for Exploit</button>
               <button onClick={() => setShowCtx(!showCtx)} style={{ background: "#27272A", border: "none", borderRadius: "6px", padding: "10px 20px", color: "#F4F4F5", fontSize: "13px", fontWeight: "500", cursor: "pointer" }}>Add Context</button>
-              <button onClick={onDismiss} style={{ background: "transparent", border: "1px solid #27272A", borderRadius: "6px", padding: "10px 20px", color: "#71717A", fontSize: "13px", cursor: "pointer" }}>Dismiss</button>
+              <button onClick={() => handleDecision("skip")} style={{ background: "transparent", border: "1px solid #27272A", borderRadius: "6px", padding: "10px 20px", color: "#71717A", fontSize: "13px", cursor: "pointer" }}>Dismiss</button>
             </div>
           )}
         </div>
@@ -518,11 +527,30 @@ function FindingCard({ finding, index, onApprove, onDismiss, onContext }) {
   );
 }
 
-function TriageGate({ onComplete }) {
-  const [items, setItems] = useState(mockFindings);
-  const allDone = items.every(f => f.status !== "pending");
-  const approvedCount = items.filter(f => f.status === "approved").length;
-  const update = (id, status) => setItems(prev => prev.map(f => f.id === id ? { ...f, status } : f));
+function TriageGate({ scanId, onComplete }) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchFindings = async () => {
+      try {
+        const res = await fetch(`http://localhost:8000/scan/${scanId}/findings`);
+        const data = await res.json();
+        setItems(data.findings || []);
+      } catch (e) {
+        console.error("Failed to fetch findings", e);
+      }
+      setLoading(false);
+    };
+    if (scanId) fetchFindings();
+  }, [scanId]);
+
+  const allDone = items.every(f => f.user_decision && f.user_decision !== "pending");
+  const approvedCount = items.filter(f => f.user_decision === "exploit").length;
+
+  const handleDecision = (id, decision) => {
+    setItems(prev => prev.map(f => f.hypothesis_id === id ? { ...f, user_decision: decision } : f));
+  };
 
   return (
     <div style={{ padding: "40px 24px", maxWidth: "900px", margin: "0 auto", animation: "fadeUp 0.5s ease" }}>
@@ -537,12 +565,20 @@ function TriageGate({ onComplete }) {
         </div>
       </div>
 
-      {items.map((f, i) => (
-        <FindingCard key={f.id} finding={f} index={i}
-          onApprove={() => update(f.id, "approved")}
-          onDismiss={() => update(f.id, "dismissed")}
-          onContext={() => update(f.id, "context_provided")} />
-      ))}
+      {loading ? (
+        <div style={{ textAlign: "center", padding: "40px", color: "#3F3F46" }}>Fetching findings from orchestrator...</div>
+      ) : (
+        items.map((f, i) => (
+          <FindingCard key={f.hypothesis_id || i} scanId={scanId} finding={f} index={i}
+            onDecision={handleDecision} />
+        ))
+      )}
+
+      {items.length === 0 && !loading && (
+        <div style={{ textAlign: "center", padding: "40px", color: "#3F3F46", background: "#09090B", border: "1px dashed #27272A", borderRadius: "12px" }}>
+          No findings available yet. The pipeline may still be in the analysis phase.
+        </div>
+      )}
 
       {allDone && (
         <div style={{ 
@@ -598,9 +634,30 @@ function DiffView({ diff }) {
   );
 }
 
-function FinalReport() {
+function FinalReport({ scanId }) {
   const [tab, setTab] = useState("summary");
+  const [report, setReport] = useState(null);
+  const [loading, setLoading] = useState(true);
   const tabs = ["summary", "findings", "remediation", "audit trace", "delta"];
+
+  useEffect(() => {
+    const fetchReport = async () => {
+      try {
+        const res = await fetch(`http://localhost:8000/scan/${scanId}/report`);
+        const data = await res.json();
+        setReport(data);
+      } catch (e) {
+        console.error("Failed to fetch report", e);
+      }
+      setLoading(false);
+    };
+    if (scanId) fetchReport();
+  }, [scanId]);
+
+  if (loading) return <div style={{ padding: "100px", textAlign: "center", color: "#3F3F46" }}>Compiling final audit report...</div>;
+  if (!report) return <div style={{ padding: "100px", textAlign: "center", color: "#EF4444" }}>No report data found for this session.</div>;
+
+  const { summary, findings, patches, audit_log } = report;
 
   return (
     <div style={{ padding: "40px 24px", maxWidth: "1000px", margin: "0 auto", animation: "fadeUp 0.5s ease" }}>
@@ -608,7 +665,7 @@ function FinalReport() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
           <div>
             <h2 style={{ fontSize: "24px", fontWeight: "600", color: "#F4F4F5", marginBottom: "8px" }}>Scan Report</h2>
-            <div style={{ fontSize: "14px", color: "#71717A" }}>acme-corp/backend-api · April 22, 2024</div>
+            <div style={{ fontSize: "14px", color: "#71717A" }}>{scanId} · {new Date().toLocaleDateString()}</div>
           </div>
           <div style={{ display: "flex", gap: "10px" }}>
             {["Exploit Confirmed", "Regressions Passed"].map(l => (
@@ -640,7 +697,7 @@ function FinalReport() {
       {tab === "summary" && (
         <div style={{ animation: "fadeUp 0.3s ease" }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: "16px", marginBottom: "32px" }}>
-            {[["critical", 2], ["high", 1], ["medium", 0], ["low", 0]].map(([sev, count]) => (
+            {[["critical", summary.critical], ["high", summary.high], ["medium", summary.medium], ["low", summary.low]].map(([sev, count]) => (
               <div key={sev} style={{ background: "#09090B", border: `1px solid ${count > 0 ? SEV_COLOR[sev] + "30" : "#27272A"}`, borderRadius: "8px", padding: "20px" }}>
                 <div style={{ fontSize: "11px", color: "#71717A", marginBottom: "10px", textTransform: "uppercase", fontWeight: "600" }}>{sev}</div>
                 <div style={{ fontSize: "32px", fontWeight: "700", color: count > 0 ? SEV_COLOR[sev] : "#3F3F46" }}>{count}</div>
@@ -649,41 +706,46 @@ function FinalReport() {
           </div>
           <div style={{ background: "#18181B", border: "1px solid #27272A", borderRadius: "12px", padding: "24px" }}>
               <h3 style={{ fontSize: "14px", color: "#F4F4F5", marginBottom: "16px" }}>Sanitization Trace</h3>
-              <div style={{ display: "grid", gap: "12px" }}>
-                {["AWS_SECRET_KEY in config/deploy.js", "DB_PASSWORD in .env.example"].map((s, i) => (
-                  <div key={i} style={{ display: "flex", gap: "12px", alignItems: "center" }}>
-                    <div style={{ fontSize: "10px", color: "#EF4444", fontWeight: "700" }}>REDACTED</div>
-                    <div style={{ fontSize: "13px", color: "#A1A1AA", fontFamily: "JetBrains Mono" }}>{s}</div>
-                  </div>
-                ))}
+              <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+                  <div style={{ fontSize: "10px", color: "#22C55E", fontWeight: "700" }}>CLEAN</div>
+                  <div style={{ fontSize: "13px", color: "#A1A1AA", fontFamily: "JetBrains Mono" }}>{summary.redacted_count} secrets redacted during pre-flight.</div>
               </div>
           </div>
         </div>
       )}
 
-      {tab === "findings" && mockFindings.map(f => (
-        <div key={f.id} style={{ background: "#09090B", border: "1px solid #27272A", borderRadius: "12px", padding: "24px", marginBottom: "16px" }}>
+      {tab === "findings" && findings.map((f, i) => (
+        <div key={f.hypothesis_id || i} style={{ background: "#09090B", border: "1px solid #27272A", borderRadius: "12px", padding: "24px", marginBottom: "16px" }}>
           <div style={{ display: "flex", gap: "12px", alignItems: "center", marginBottom: "12px" }}>
-            <SevBadge label={f.severity} color={SEV_COLOR[f.severity]} />
-            <span style={{ fontSize: "16px", color: "#F4F4F5", fontWeight: "600" }}>{f.hypothesis}</span>
+            <SevBadge label={f.severity} color={SEV_COLOR[f.severity?.toLowerCase()]} />
+            <span style={{ fontSize: "16px", color: "#F4F4F5", fontWeight: "600" }}>{f.hypothesis_id}</span>
           </div>
+          <div style={{ fontSize: "14px", color: "#A1A1AA", marginBottom: "16px" }}>{f.summary}</div>
           <div style={{ display: "flex", gap: "24px", fontSize: "13px", color: "#71717A" }}>
-            <span>Logic Confidence: <span style={{ color: "#EAB308" }}>{Math.round(f.staticConfidence * 100)}%</span></span>
-            <span>Exploit Signal: <span style={{ color: "#EF4444" }}>{Math.round(f.exploitabilityConfidence * 100)}%</span></span>
+            <span>Logic Confidence: <span style={{ color: "#EAB308" }}>{Math.round((f.confidence?.static_confidence || 0) * 100)}%</span></span>
+            <span>Exploit Signal: <span style={{ color: "#EF4444" }}>{Math.round((f.confidence?.exploitability_confidence || 0) * 100)}%</span></span>
           </div>
         </div>
       ))}
 
       {tab === "remediation" && (
         <div style={{ animation: "fadeUp 0.3s ease" }}>
-          <div style={{ padding: "24px", background: "#09090B", border: "1px solid #27272A", borderRadius: "12px", marginBottom: "24px" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "40px" }}>
-                <div><div style={{ fontSize: "11px", color: "#71717A", textTransform: "uppercase", marginBottom: "6px" }}>Risk Assessment</div><div style={{ fontSize: "18px", color: "#22C55E", fontWeight: "600" }}>Low Impact</div></div>
-                <div><div style={{ fontSize: "11px", color: "#71717A", textTransform: "uppercase", marginBottom: "6px" }}>Target File</div><div style={{ fontSize: "14px", color: "#F4F4F5", fontFamily: "JetBrains Mono" }}>userController.js</div></div>
-                <div><div style={{ fontSize: "11px", color: "#71717A", textTransform: "uppercase", marginBottom: "6px" }}>Approval Time</div><div style={{ fontSize: "14px", color: "#A1A1AA" }}>09:17:45</div></div>
+          {patches.length > 0 ? patches.map((p, i) => (
+            <div key={i} style={{ marginBottom: "24px" }}>
+              <div style={{ padding: "24px", background: "#09090B", border: "1px solid #27272A", borderRadius: "12px", borderBottom: "none", borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "40px" }}>
+                    <div><div style={{ fontSize: "11px", color: "#71717A", textTransform: "uppercase", marginBottom: "6px" }}>Break Risk</div><div style={{ fontSize: "18px", color: p.break_risk === "low" ? "#22C55E" : "#EAB308", fontWeight: "600" }}>{p.break_risk.toUpperCase()}</div></div>
+                    <div><div style={{ fontSize: "11px", color: "#71717A", textTransform: "uppercase", marginBottom: "6px" }}>Target File</div><div style={{ fontSize: "14px", color: "#F4F4F5", fontFamily: "JetBrains Mono" }}>{p.file_path}</div></div>
+                    <div><div style={{ fontSize: "11px", color: "#71717A", textTransform: "uppercase", marginBottom: "6px" }}>Status</div><div style={{ fontSize: "14px", color: "#22C55E" }}>Applied</div></div>
+                </div>
+              </div>
+              <DiffView diff={p.diff} />
             </div>
-          </div>
-          <DiffView diff={MOCK_DIFF} />
+          )) : (
+            <div style={{ textAlign: "center", padding: "40px", color: "#3F3F46", background: "#09090B", border: "1px dashed #27272A", borderRadius: "12px" }}>
+              No remediation patches were required or generated.
+            </div>
+          )}
         </div>
       )}
 
@@ -725,6 +787,7 @@ function FinalReport() {
 
 export default function App() {
   const [view, setView] = useState("dashboard");
+  const [currentScan, setCurrentScan] = useState({ id: null, path: "" });
 
   const NAV_ITEMS = [
     { id: "dashboard", label: "Dashboard" },
@@ -732,6 +795,11 @@ export default function App() {
     { id: "triage", label: "Findings" },
     { id: "report", label: "Reports" },
   ];
+
+  const handleStartScan = (id, path) => {
+    setCurrentScan({ id, path });
+    setView("stream");
+  };
 
   return (
     <div style={{ minHeight: "100vh", background: "#000", fontFamily: "Inter, sans-serif", color: "#F4F4F5" }}>
@@ -790,10 +858,10 @@ export default function App() {
       </nav>
 
       <main style={{ minHeight: "calc(100vh - 64px)" }}>
-        {view === "dashboard" && <Dashboard onStartScan={() => setView("stream")} />}
-        {view === "stream" && <LiveStream onTriageReady={() => setView("triage")} />}
-        {view === "triage" && <TriageGate onComplete={() => setView("report")} />}
-        {view === "report" && <FinalReport />}
+        {view === "dashboard" && <Dashboard onStartScan={handleStartScan} />}
+        {view === "stream" && <LiveStream scanId={currentScan.id} repoPath={currentScan.path} onTriageReady={() => setView("triage")} />}
+        {view === "triage" && <TriageGate scanId={currentScan.id} onComplete={() => setView("report")} />}
+        {view === "report" && <FinalReport scanId={currentScan.id} />}
       </main>
       
       <style>{`

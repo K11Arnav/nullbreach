@@ -219,6 +219,10 @@ class ExploitStep(BaseModel):
     action: str
     tool: str = Field(description="httpx | nmap | manual | custom_script")
     target: str
+    method: str = "GET"
+    headers: Optional[dict[str, str]] = None
+    parameters: Optional[dict[str, Any]] = None
+    payload: Optional[str] = None
     expected_indicator: str = Field(
         description="What response/behavior would confirm success"
     )
@@ -453,6 +457,7 @@ class PreflightConfig(BaseModel):
 class ValidationResult(BaseModel):
     """Result of preflight validation."""
     safe: bool
+    resolved_path: Optional[str] = None
     warnings: list[str] = Field(default_factory=list)
     stats: dict[str, Any] = Field(default_factory=dict)
     flagged_files: list[str] = Field(

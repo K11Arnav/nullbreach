@@ -26,7 +26,10 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-import anthropic
+try:
+    from llm_client import get_llm_client
+except ImportError:
+    get_llm_client = None
 
 from preflight.secret_scrubber import scrub_prompt_chunk
 from schemas.agent_outputs import (
@@ -113,9 +116,17 @@ class Agent2VulnAnalyst:
         api_key: Optional[str] = None,
         model: str = "claude-sonnet-4-20250514",
     ):
-        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY", "")
+        self.api_key = api_key or os.getenv("LLM_API_KEY") or os.getenv("ANTHROPIC_API_KEY", "")
         self.model = model
-        self.client = anthropic.Anthropic(api_key=self.api_key) if self.api_key else None
+        
+        if get_llm_client:
+            try:
+                self.client = get_llm_client(self.api_key)
+            except Exception as e:
+                logger.warning(f"Failed to initialize LLM client: {e}")
+                self.client = None
+        else:
+            self.client = None
     
     # ─────────────────────────────────────────────────────────
     # Mode 1: Analysis
@@ -425,33 +436,101 @@ Output via submit_vulnerability_analysis tool only.
                 finding, agent1_output
             )
             
+            file_basename = finding.file.split("/")[-1]
             hypotheses.append(VulnHypothesis(
                 hypothesis_id=f"hyp-{uuid.uuid4().hex[:8]}",
-                hypothesis=finding.message,
-                reason=f"Detected by {finding.tool} (rule: {finding.rule_id})",
-                attack_surface=finding.file,
+                hypothesis=f"Potential {finding.message} vulnerability in {file_basename}",
+                reason=(
+                    f"Static analysis tool {finding.tool} flagged rule '{finding.rule_id}' "
+                    f"on line {finding.line}. This pattern often indicates a security weakness "
+                    f"where user-controlled data or system configuration is handled insecurely."
+                ),
+                attack_surface=f"{finding.file}:{finding.line}",
                 confidence=ConfidenceScore(
                     static_confidence=self._severity_to_static_conf(finding.severity),
                     exploitability_confidence=exploit_conf,
                 ),
                 data_flow_trace=[],
                 why_not_vulnerable=(
-                    "Requires manual verification — static analysis may produce false positives. "
-                    "Input validation or sanitization may exist upstream."
+                    "This could be a false positive if the flagged data is not actually "
+                    "user-controllable, or if there are upstream validation filters that "
+                    "the static analysis tool failed to track. Manual verification is required."
                 ),
                 severity=finding.severity,
                 exploitability_notes=(
-                    f"Found in {finding.file} at line {finding.line}. "
-                    f"CWE: {finding.cwe or 'unclassified'}."
+                    f"The finding is located in {finding.file}. "
+                    f"CWE Classification: {finding.cwe or 'Unclassified'}. "
+                    f"To exploit this, an attacker would likely need to find a path from "
+                    f"a network-facing endpoint to this specific execution point."
                 ),
                 related_cves=[
                     c.cve_id for c in agent1_output.cve_matches
-                    if finding.file.split("/")[-1].split(".")[0].lower()
-                    in c.description.lower()
+                    if file_basename.split(".")[0].lower() in c.description.lower()
                 ][:3],
                 static_findings=[finding.rule_id],
             ))
         
+        # Heuristic: Check for AI risks
+        has_ai = any(item.name in {"openai", "langchain", "anthropic"} for item in agent1_output.tech_stack)
+        if has_ai:
+             # Look for findings related to prompt injection
+             if any(f.rule_id == "prompt_injection" for f in findings):
+                 hypotheses.append(VulnHypothesis(
+                    hypothesis_id=f"hyp-ai-{uuid.uuid4().hex[:8]}",
+                    hypothesis="Prompt Injection — Unfiltered User Input in LLM Call",
+                    reason="Detected string concatenation or template interpolation before an LLM invocation.",
+                    attack_surface="AI Chat/Prompt Interface",
+                    confidence=ConfidenceScore(static_confidence=0.7, exploitability_confidence=0.6),
+                    data_flow_trace=[],
+                    why_not_vulnerable="Only safe if strict Pydantic OutputParsers or System Prompt boundaries are enforced.",
+                    severity=Severity.HIGH,
+                    exploitability_notes="An attacker could use social engineering or boundary escapes (e.g. 'Ignore previous instructions') to hijack the AI.",
+                    related_cves=[],
+                    static_findings=["heuristic-ai-prompt"],
+                 ))
+
+        # Heuristic: Generic SSRF/Path Traversal boost
+        for finding in findings:
+            if finding.rule_id in {"ssrf", "path_traversal"}:
+                hypotheses.append(VulnHypothesis(
+                    hypothesis_id=f"hyp-gen-{uuid.uuid4().hex[:8]}",
+                    hypothesis=f"High-Risk {finding.rule_id.upper()} in {finding.file}",
+                    reason=f"Detected unsafe {finding.rule_id} pattern with dynamic input.",
+                    attack_surface=finding.file,
+                    confidence=ConfidenceScore(static_confidence=0.85, exploitability_confidence=0.7),
+                    data_flow_trace=[],
+                    why_not_vulnerable="Safe if using an allowlist or strict validation (e.g. `pathlib.Path.resolve()`)",
+                    severity=finding.severity,
+                    exploitability_notes="This is a classic 'inefficiency' that allows attackers to read internal files or scan internal networks.",
+                    related_cves=[],
+                    static_findings=[finding.rule_id],
+                ))
+
+        # Heuristic: Check for missing rate limiting in web projects
+        web_frameworks = {"express", "fastapi", "flask", "django"}
+        rate_limiters = {"express-rate-limit", "slowapi", "flask-limiter", "django-ratelimit"}
+        
+        has_framework = any(item.name in web_frameworks for item in agent1_output.tech_stack)
+        has_limiter = any(item.name in rate_limiters for item in agent1_output.tech_stack)
+        
+        if has_framework and not has_limiter:
+            hypotheses.append(VulnHypothesis(
+                hypothesis_id=f"hyp-res-{uuid.uuid4().hex[:8]}",
+                hypothesis="Missing Rate Limiting / Denial of Service (DoS) vulnerability",
+                reason=(
+                    "The project identifies as a web application but no known rate-limiting "
+                    "middleware was detected in the dependency stack or code imports."
+                ),
+                attack_surface="Entire Public API Surface",
+                confidence=ConfidenceScore(static_confidence=0.8, exploitability_confidence=0.5),
+                data_flow_trace=[],
+                why_not_vulnerable="Could be mitigated by an external WAF or load balancer (e.g., Cloudflare, Nginx), but lack of application-level defense is risky.",
+                severity=Severity.MEDIUM,
+                exploitability_notes="An attacker could overwhelm the application with requests, leading to resource exhaustion or server death.",
+                related_cves=[],
+                static_findings=["heuristic-missing-ratelimit"],
+            ))
+
         return hypotheses
     
     def _parse_hypothesis(

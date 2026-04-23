@@ -21,7 +21,10 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-import anthropic
+try:
+    from llm_client import get_llm_client
+except ImportError:
+    get_llm_client = None
 
 from memory.attack_memory import AttackMemoryStore
 from preflight.secret_scrubber import scrub_prompt_chunk
@@ -128,10 +131,18 @@ class Agent3StrategyPlanner:
         min_exploitability: float = 0.4,
     ):
         self.memory = memory
-        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY", "")
+        self.api_key = api_key or os.getenv("LLM_API_KEY") or os.getenv("ANTHROPIC_API_KEY", "")
         self.model = model
-        self.client = anthropic.Anthropic(api_key=self.api_key) if self.api_key else None
         self.min_exploitability = min_exploitability
+        
+        if get_llm_client:
+            try:
+                self.client = get_llm_client(self.api_key)
+            except Exception as e:
+                logger.warning(f"Failed to initialize LLM client: {e}")
+                self.client = None
+        else:
+            self.client = None
     
     def plan(
         self,

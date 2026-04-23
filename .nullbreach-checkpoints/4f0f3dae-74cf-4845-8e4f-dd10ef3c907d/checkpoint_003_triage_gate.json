@@ -1,0 +1,81 @@
+{
+  "scan_id": "4f0f3dae-74cf-4845-8e4f-dd10ef3c907d",
+  "node_name": "triage_gate",
+  "timestamp": "2026-04-23T12:49:38.211883+00:00",
+  "state": {
+    "scan_id": "4f0f3dae-74cf-4845-8e4f-dd10ef3c907d",
+    "repo_path": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo",
+    "max_loops": 1,
+    "memory_backend": "sqlite",
+    "agent1_output": {
+      "__pydantic__": "Agent1Output",
+      "data": {
+        "scan_id": "4f0f3dae-74cf-4845-8e4f-dd10ef3c907d",
+        "timestamp": "2026-04-23T12:49:38.195998+00:00",
+        "tech_stack": [
+          {
+            "name": "flask",
+            "version": null,
+            "category": "framework",
+            "detection_source": "import"
+          }
+        ],
+        "stack_fingerprint": "flask@unknown",
+        "cve_matches": [],
+        "ast_insights": [
+          {
+            "file": "app.py",
+            "pattern": "sql_injection",
+            "context": "    # VULNERABLE: Returns any order without checking ownership\n    cursor.execute(f\"SELECT * FROM orders WHERE id = {order_id}\")\n    order = cursor.fetchone()",
+            "risk_indicator": "execute(f\"",
+            "line_range": [
+              55,
+              55
+            ]
+          }
+        ],
+        "entry_points": [
+          "/api/users",
+          "/api/orders/<int:order_id>",
+          "/admin/panel"
+        ],
+        "file_manifest": {
+          "app.py": 547
+        },
+        "warnings": [
+          "LLM enrichment failed: name 'scan_id' is not defined"
+        ]
+      }
+    },
+    "agent2_output": {
+      "__pydantic__": "Agent2Output",
+      "data": {
+        "scan_id": "4f0f3dae-74cf-4845-8e4f-dd10ef3c907d",
+        "timestamp": "2026-04-23T12:49:38.203668+00:00",
+        "static_findings": [],
+        "hypotheses": [],
+        "triage_manifest": [],
+        "codeql_pending": true,
+        "total_files_analyzed": 1,
+        "analysis_duration_seconds": 0.0
+      }
+    },
+    "agent3_output": null,
+    "agent4_output": null,
+    "agent5_output": null,
+    "agent6_output": null,
+    "approved_findings": [],
+    "dismissed_findings": [],
+    "current_loop": 0,
+    "should_retry": false,
+    "retry_context": null,
+    "best_strategy_score": 1.0,
+    "loop_exit_reason": null,
+    "triage_approved": false,
+    "secrets_redacted_count": 0,
+    "checkpoint_enabled": true,
+    "delta_baseline_scan_id": null,
+    "errors": [],
+    "completed": false
+  }
+}

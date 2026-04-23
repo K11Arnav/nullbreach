@@ -40,13 +40,20 @@ def enforce_sandbox_mode() -> None:
 
     Call this at process startup (before any agent code runs).
     If the variable is not set, the process exits immediately.
+    
+    Skip this check if NULLBREACH_DEV_MODE=true (for development/testing).
     """
+    # Skip enforcement in dev mode
+    if os.getenv("NULLBREACH_DEV_MODE", "").lower().strip() in ("true", "1", "yes"):
+        logger.info("Dev mode enabled — skipping sandbox enforcement")
+        return
+    
     value = os.getenv("NULLBREACH_SANDBOX", "").lower().strip()
 
     if value not in ("true", "1", "yes"):
-        logger.critical(
-            "NULLBREACH_SANDBOX not set — refusing to start. "
-            "Set NULLBREACH_SANDBOX=true to acknowledge sandbox mode."
+        logger.warning(
+            "NULLBREACH_SANDBOX not set — refusing to start in secure mode. "
+            "Set NULLBREACH_SANDBOX=true or NULLBREACH_DEV_MODE=true"
         )
         raise SandboxModeError()
 

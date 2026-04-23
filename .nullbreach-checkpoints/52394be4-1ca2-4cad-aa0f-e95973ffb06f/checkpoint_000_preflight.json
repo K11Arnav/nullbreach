@@ -1,0 +1,30 @@
+{
+  "scan_id": "52394be4-1ca2-4cad-aa0f-e95973ffb06f",
+  "node_name": "preflight",
+  "timestamp": "2026-04-23T12:56:26.861234+00:00",
+  "state": {
+    "scan_id": "52394be4-1ca2-4cad-aa0f-e95973ffb06f",
+    "repo_path": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo",
+    "max_loops": 1,
+    "memory_backend": "sqlite",
+    "agent1_output": null,
+    "agent2_output": null,
+    "agent3_output": null,
+    "agent4_output": null,
+    "agent5_output": null,
+    "agent6_output": null,
+    "approved_findings": null,
+    "dismissed_findings": null,
+    "current_loop": 0,
+    "should_retry": false,
+    "retry_context": null,
+    "best_strategy_score": 1.0,
+    "loop_exit_reason": null,
+    "triage_approved": false,
+    "secrets_redacted_count": 0,
+    "checkpoint_enabled": true,
+    "delta_baseline_scan_id": null,
+    "errors": [],
+    "completed": false
+  }
+}

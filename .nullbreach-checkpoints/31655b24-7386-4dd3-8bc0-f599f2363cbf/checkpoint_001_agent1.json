@@ -1,0 +1,59 @@
+{
+  "scan_id": "31655b24-7386-4dd3-8bc0-f599f2363cbf",
+  "node_name": "agent1",
+  "timestamp": "2026-04-23T15:25:09.835437+00:00",
+  "state": {
+    "scan_id": "31655b24-7386-4dd3-8bc0-f599f2363cbf",
+    "repo_path": "/tmp/nullbreach_clones/DSA_Miniproject_580d1bf8",
+    "max_loops": 5,
+    "memory_backend": "sqlite",
+    "agent1_output": {
+      "__pydantic__": "Agent1Output",
+      "data": {
+        "scan_id": "31655b24-7386-4dd3-8bc0-f599f2363cbf",
+        "timestamp": "2026-04-23T15:25:09.834877+00:00",
+        "tech_stack": [],
+        "stack_fingerprint": "",
+        "cve_matches": [],
+        "ast_insights": [],
+        "entry_points": [],
+        "file_manifest": {
+          "FileHandler.cpp": 1620,
+          "FileHandler.h": 536,
+          "book.cpp": 1112,
+          "booking.html": 298,
+          "cancel.cpp": 588,
+          "cancel.html": 144,
+          "register.html": 173,
+          "undo.cpp": 213,
+          "undo.html": 130
+        },
+        "warnings": [
+          "LLM enrichment failed: name 'scan_id' is not defined",
+          "No technology stack detected"
+        ]
+      }
+    },
+    "agent2_output": null,
+    "agent3_output": null,
+    "agent4_output": null,
+    "agent5_output": null,
+    "agent6_output": null,
+    "approved_findings": null,
+    "dismissed_findings": null,
+    "current_loop": 0,
+    "should_retry": false,
+    "retry_context": null,
+    "best_strategy_score": 1.0,
+    "loop_exit_reason": null,
+    "triage_approved": false,
+    "secrets_redacted_count": 0,
+    "checkpoint_enabled": true,
+    "delta_baseline_scan_id": null,
+    "emit_fn": {
+      "__type__": "function"
+    },
+    "errors": [],
+    "completed": false
+  }
+}

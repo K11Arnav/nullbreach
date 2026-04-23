@@ -1,0 +1,557 @@
+{
+  "scan_id": "3d15d78c-8b6a-44fc-ab66-11a91bd0797b",
+  "node_name": "agent5",
+  "timestamp": "2026-04-23T18:06:55.258587+00:00",
+  "state": {
+    "scan_id": "3d15d78c-8b6a-44fc-ab66-11a91bd0797b",
+    "repo_path": "/tmp/nullbreach_clones/disl_miniproject_3732e1b6",
+    "max_loops": 5,
+    "memory_backend": "sqlite",
+    "agent1_output": {
+      "__pydantic__": "Agent1Output",
+      "data": {
+        "scan_id": "3d15d78c-8b6a-44fc-ab66-11a91bd0797b",
+        "timestamp": "2026-04-23T18:06:46.653947+00:00",
+        "tech_stack": [
+          {
+            "name": "fastapi",
+            "version": null,
+            "category": "framework",
+            "detection_source": "import"
+          }
+        ],
+        "stack_fingerprint": "fastapi@unknown",
+        "cve_matches": [],
+        "ast_insights": [
+          {
+            "file": "backend/auth.py",
+            "pattern": "sql_injection",
+            "context": "    with get_cursor() as cursor:\n        cursor.execute(\"SELECT 1 FROM customers WHERE email = %s\", (admin_email,))\n        if not cursor.fetchone():",
+            "risk_indicator": "cursor.execute(\"SELECT 1 FROM customers WHERE email = %s",
+            "line_range": [
+              76,
+              76
+            ]
+          },
+          {
+            "file": "backend/auth.py",
+            "pattern": "sql_injection",
+            "context": "            hashed_pw = get_password_hash(admin_password)\n            cursor.execute(\n                \"INSERT INTO customers (name, email, password, role) VALUES (%s, %s, %s, %s)\",\n                (\"OMS Admin\", admin_email, hashed_pw, \"admin\")",
+            "risk_indicator": "cursor.execute(\n                \"INSERT INTO customers (name, email, password, role) VALUES (%s, %s,",
+            "line_range": [
+              79,
+              80
+            ]
+          },
+          {
+            "file": "backend/auth.py",
+            "pattern": "sql_injection",
+            "context": "            # Update role to admin if it already exists but might have wrong role\n            cursor.execute(\"UPDATE customers SET role = 'admin' WHERE email = %s\", (admin_email,))\n            print(f\"DEBUG: Admin account {admin_email} verified.\")",
+            "risk_indicator": "cursor.execute(\"UPDATE customers SET role = 'admin' WHERE email = %s",
+            "line_range": [
+              86,
+              86
+            ]
+          },
+          {
+            "file": "backend/crud/customers.py",
+            "pattern": "sql_injection",
+            "context": "    with get_cursor() as cursor:\n        cursor.execute(\"SELECT * FROM customers WHERE customer_id = %s\", (customer_id,))\n        return cursor.fetchone()",
+            "risk_indicator": "cursor.execute(\"SELECT * FROM customers WHERE customer_id = %s",
+            "line_range": [
+              13,
+              13
+            ]
+          },
+          {
+            "file": "backend/crud/customers.py",
+            "pattern": "sql_injection",
+            "context": "        # Postgres function call style\n        cursor.execute(\n            \"SELECT * FROM sp_add_customer(%s, %s, %s, %s, %s, %s)\",\n            (customer.name, customer.email, customer.phone, customer.address, hashed_pw, customer.role)",
+            "risk_indicator": "cursor.execute(\n            \"SELECT * FROM sp_add_customer(%s, %s, %s, %s, %s, %s",
+            "line_range": [
+              20,
+              21
+            ]
+          },
+          {
+            "file": "backend/crud/customers.py",
+            "pattern": "sql_injection",
+            "context": "        hashed_pw = get_password_hash(customer.password) if customer.password else None\n        cursor.execute(\n            \"SELECT * FROM sp_update_customer(%s, %s, %s, %s, %s, %s, %s)\",\n            (customer_id, customer.name, customer.email, customer.phone, customer.address, hashed_pw, customer.r",
+            "risk_indicator": "cursor.execute(\n            \"SELECT * FROM sp_update_customer(%s, %s, %s, %s, %s, %s, %s",
+            "line_range": [
+              30,
+              31
+            ]
+          },
+          {
+            "file": "backend/crud/customers.py",
+            "pattern": "sql_injection",
+            "context": "        # In my converted triggers/SPs I didn't port sp_delete_customer yet, let's do it inline or add it.\n        cursor.execute(\"SELECT 1 FROM orders WHERE customer_id = %s LIMIT 1\", (customer_id,))\n        if cursor.fetchone():",
+            "risk_indicator": "cursor.execute(\"SELECT 1 FROM orders WHERE customer_id = %s",
+            "line_range": [
+              41,
+              41
+            ]
+          },
+          {
+            "file": "backend/crud/customers.py",
+            "pattern": "sql_injection",
+            "context": "        \n        cursor.execute(\"DELETE FROM customers WHERE customer_id = %s\", (customer_id,))\n        return \"Customer deleted successfully.\"",
+            "risk_indicator": "cursor.execute(\"DELETE FROM customers WHERE customer_id = %s",
+            "line_range": [
+              45,
+              45
+            ]
+          },
+          {
+            "file": "backend/crud/orders.py",
+            "pattern": "sql_injection",
+            "context": "        # Calling Postgres function\n        cursor.execute(\n            \"SELECT * FROM sp_create_order(%s, %s)\",\n            (order_data.customer_id, items_json)",
+            "risk_indicator": "cursor.execute(\n            \"SELECT * FROM sp_create_order(%s, %s",
+            "line_range": [
+              43,
+              44
+            ]
+          },
+          {
+            "file": "backend/crud/orders.py",
+            "pattern": "sql_injection",
+            "context": "        # Or better, let's use a function that returns text for simplicity in Python\n        cursor.execute(\n            \"CALL sp_update_order_status(%s, %s, %s)\",\n            (order_id, status.value, \"\")",
+            "risk_indicator": "cursor.execute(\n            \"CALL sp_update_order_status(%s, %s, %s",
+            "line_range": [
+              54,
+              55
+            ]
+          },
+          {
+            "file": "backend/crud/products.py",
+            "pattern": "sql_injection",
+            "context": "    with get_cursor() as cursor:\n        cursor.execute(\"SELECT * FROM products WHERE product_id = %s\", (product_id,))\n        return cursor.fetchone()",
+            "risk_indicator": "cursor.execute(\"SELECT * FROM products WHERE product_id = %s",
+            "line_range": [
+              12,
+              12
+            ]
+          },
+          {
+            "file": "backend/crud/products.py",
+            "pattern": "sql_injection",
+            "context": "        # Calling Postgres function\n        cursor.execute(\n            \"SELECT * FROM sp_add_product(%s, %s, %s, %s)\",\n            (product.name, product.description, product.price, product.stock_quantity)",
+            "risk_indicator": "cursor.execute(\n            \"SELECT * FROM sp_add_product(%s, %s, %s, %s",
+            "line_range": [
+              18,
+              19
+            ]
+          },
+          {
+            "file": "backend/crud/products.py",
+            "pattern": "sql_injection",
+            "context": "    with get_cursor() as cursor:\n        cursor.execute(\n            \"SELECT * FROM sp_update_product(%s, %s, %s, %s, %s)\",\n            (product_id, product.name, product.description, product.price, product.stock_quantity)",
+            "risk_indicator": "cursor.execute(\n            \"SELECT * FROM sp_update_product(%s, %s, %s, %s, %s",
+            "line_range": [
+              27,
+              28
+            ]
+          },
+          {
+            "file": "backend/crud/products.py",
+            "pattern": "sql_injection",
+            "context": "    with get_cursor() as cursor:\n        cursor.execute(\"SELECT 1 FROM order_details WHERE product_id = %s LIMIT 1\", (product_id,))\n        if cursor.fetchone():",
+            "risk_indicator": "cursor.execute(\"SELECT 1 FROM order_details WHERE product_id = %s",
+            "line_range": [
+              36,
+              36
+            ]
+          },
+          {
+            "file": "backend/crud/products.py",
+            "pattern": "sql_injection",
+            "context": "        \n        cursor.execute(\"DELETE FROM products WHERE product_id = %s\", (product_id,))\n        return \"Product deleted successfully.\"",
+            "risk_indicator": "cursor.execute(\"DELETE FROM products WHERE product_id = %s",
+            "line_range": [
+              40,
+              40
+            ]
+          },
+          {
+            "file": "backend/crud/reports.py",
+            "pattern": "sql_injection",
+            "context": "        # Using the PostgreSQL function we created earlier\n        cursor.execute(\"SELECT * FROM sp_get_customer_order_history(%s)\", (customer_id,))\n        return cursor.fetchall()",
+            "risk_indicator": "cursor.execute(\"SELECT * FROM sp_get_customer_order_history(%s",
+            "line_range": [
+              47,
+              47
+            ]
+          },
+          {
+            "file": "backend/routers/auth.py",
+            "pattern": "sql_injection",
+            "context": "    with get_cursor() as cursor:\n        cursor.execute(\n            \"SELECT customer_id, name, email, password, role FROM customers WHERE email = %s\",\n            (form_data.username,)",
+            "risk_indicator": "cursor.execute(\n            \"SELECT customer_id, name, email, password, role FROM customers WHERE em",
+            "line_range": [
+              24,
+              25
+            ]
+          },
+          {
+            "file": "backend/routers/auth.py",
+            "pattern": "sql_injection",
+            "context": "        # Check if email exists\n        cursor.execute(\"SELECT 1 FROM customers WHERE email = %s\", (req.email,))\n        if cursor.fetchone():",
+            "risk_indicator": "cursor.execute(\"SELECT 1 FROM customers WHERE email = %s",
+            "line_range": [
+              53,
+              53
+            ]
+          },
+          {
+            "file": "backend/routers/auth.py",
+            "pattern": "sql_injection",
+            "context": "        # Direct insert with RETURNING for Postgres\n        cursor.execute(\n            \"INSERT INTO customers (name, email, password, role) VALUES (%s, %s, %s, %s) RETURNING customer_id\",\n            (req.name, req.email, hashed_pw, \"customer\")",
+            "risk_indicator": "cursor.execute(\n            \"INSERT INTO customers (name, email, password, role) VALUES (%s, %s, %s,",
+            "line_range": [
+              59,
+              60
+            ]
+          },
+          {
+            "file": "frontend/src/context/AuthContext.tsx",
+            "pattern": "insecure_deserialization",
+            "context": "    if (savedUser && token) {\n      setUser(JSON.parse(savedUser));\n    }",
+            "risk_indicator": "JSON.parse(",
+            "line_range": [
+              27,
+              27
+            ]
+          }
+        ],
+        "entry_points": [
+          "/login",
+          "/my/",
+          "/{product_id}/",
+          "/inventory/",
+          "/",
+          "/{order_id}/",
+          "/revenue/",
+          "/signup",
+          "/top-customers/",
+          "/{customer_id}/",
+          "/{order_id}/status/",
+          "/customer/{customer_id}/history/"
+        ],
+        "file_manifest": {
+          "backend/auth.py": 738,
+          "backend/check_db.py": 119,
+          "backend/crud/customers.py": 454,
+          "backend/crud/orders.py": 483,
+          "backend/crud/products.py": 347,
+          "backend/crud/reports.py": 340,
+          "backend/database.py": 382,
+          "backend/main.py": 303,
+          "backend/models/customer.py": 181,
+          "backend/models/order.py": 273,
+          "backend/models/product.py": 128,
+          "backend/routers/auth.py": 518,
+          "backend/routers/customers.py": 395,
+          "backend/routers/orders.py": 510,
+          "backend/routers/products.py": 326,
+          "backend/routers/reports.py": 154,
+          "backend/setup_db.sh": 295,
+          "frontend/eslint.config.js": 150,
+          "frontend/index.html": 184,
+          "frontend/package-lock.json": 59096,
+          "frontend/package.json": 434,
+          "frontend/src/App.tsx": 2545,
+          "frontend/src/api/client.ts": 159,
+          "frontend/src/api/customers.ts": 203,
+          "frontend/src/api/orders.ts": 326,
+          "frontend/src/api/products.ts": 193,
+          "frontend/src/api/reports.ts": 209,
+          "frontend/src/components/ConfirmDialog.tsx": 267,
+          "frontend/src/components/DataTable.tsx": 483,
+          "frontend/src/components/Modal.tsx": 266,
+          "frontend/src/components/OrderForm.tsx": 1750,
+          "frontend/src/components/StatusBadge.tsx": 177,
+          "frontend/src/components/customer/CartDrawer.tsx": 1569,
+          "frontend/src/context/AuthContext.tsx": 355,
+          "frontend/src/context/CartContext.tsx": 511,
+          "frontend/src/main.tsx": 58,
+          "frontend/src/pages/Customers.tsx": 2192,
+          "frontend/src/pages/Dashboard.tsx": 1285,
+          "frontend/src/pages/Login.tsx": 951,
+          "frontend/src/pages/OrderDetail.tsx": 1832,
+          "frontend/src/pages/Orders.tsx": 952,
+          "frontend/src/pages/Products.tsx": 1813,
+          "frontend/src/pages/Reports.tsx": 1517,
+          "frontend/src/pages/Signup.tsx": 1114,
+          "frontend/src/pages/customer/MyOrders.tsx": 1287,
+          "frontend/src/pages/customer/Shop.tsx": 1531,
+          "frontend/tsconfig.app.json": 188,
+          "frontend/tsconfig.json": 38,
+          "frontend/tsconfig.node.json": 172,
+          "frontend/vite.config.ts": 117
+        },
+        "warnings": []
+      }
+    },
+    "agent2_output": {
+      "__pydantic__": "Agent2Output",
+      "data": {
+        "scan_id": "3d15d78c-8b6a-44fc-ab66-11a91bd0797b",
+        "timestamp": "2026-04-23T18:06:53.204848+00:00",
+        "static_findings": [
+          {
+            "tool": "bandit",
+            "rule_id": "B105",
+            "file": "/tmp/nullbreach_clones/disl_miniproject_3732e1b6/backend/routers/auth.py",
+            "line": 43,
+            "message": "Possible hardcoded password: 'bearer'",
+            "severity": "low",
+            "snippet": "42         \"access_token\": access_token,\n43         \"token_type\": \"bearer\",\n44         \"role\": str(user[\"role\"]),\n45         \"name\": user[\"name\"],\n46         \"user_id\": user[\"customer_id\"]\n47     }\n48 \n49 @router.post(\"/signup\", response_model=dict)\n50 def signup(req: SignupRequest):\n",
+            "cwe": "CWE-259"
+          }
+        ],
+        "hypotheses": [
+          {
+            "hypothesis_id": "hyp-ea841112",
+            "hypothesis": "Potential Possible hardcoded password: 'bearer' vulnerability in auth.py",
+            "reason": "Static analysis tool bandit flagged rule 'B105' on line 43. This pattern often indicates a security weakness where user-controlled data or system configuration is handled insecurely.",
+            "attack_surface": "/tmp/nullbreach_clones/disl_miniproject_3732e1b6/backend/routers/auth.py:43",
+            "confidence": {
+              "static_confidence": 0.4,
+              "exploitability_confidence": 0.19999999999999998
+            },
+            "data_flow_trace": [],
+            "why_not_vulnerable": "This could be a false positive if the flagged data is not actually user-controllable, or if there are upstream validation filters that the static analysis tool failed to track. Manual verification is required.",
+            "severity": "low",
+            "exploitability_notes": "The finding is located in /tmp/nullbreach_clones/disl_miniproject_3732e1b6/backend/routers/auth.py. CWE Classification: CWE-259. To exploit this, an attacker would likely need to find a path from a network-facing endpoint to this specific execution point.",
+            "related_cves": [],
+            "static_findings": [
+              "B105"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-res-e014706c",
+            "hypothesis": "Missing Rate Limiting / Denial of Service (DoS) vulnerability",
+            "reason": "The project identifies as a web application but no known rate-limiting middleware was detected in the dependency stack or code imports.",
+            "attack_surface": "Entire Public API Surface",
+            "confidence": {
+              "static_confidence": 0.8,
+              "exploitability_confidence": 0.5
+            },
+            "data_flow_trace": [],
+            "why_not_vulnerable": "Could be mitigated by an external WAF or load balancer (e.g., Cloudflare, Nginx), but lack of application-level defense is risky.",
+            "severity": "medium",
+            "exploitability_notes": "An attacker could overwhelm the application with requests, leading to resource exhaustion or server death.",
+            "related_cves": [],
+            "static_findings": [
+              "heuristic-missing-ratelimit"
+            ]
+          }
+        ],
+        "triage_manifest": [
+          {
+            "hypothesis_id": "hyp-res-e014706c",
+            "severity": "medium",
+            "confidence": {
+              "static_confidence": 0.8,
+              "exploitability_confidence": 0.5
+            },
+            "summary": "Missing Rate Limiting / Denial of Service (DoS) vulnerability \u2014 Entire Public API Surface",
+            "recommended_action": "exploit",
+            "user_decision": "exploit",
+            "user_notes": "Auto-approved"
+          },
+          {
+            "hypothesis_id": "hyp-ea841112",
+            "severity": "low",
+            "confidence": {
+              "static_confidence": 0.4,
+              "exploitability_confidence": 0.19999999999999998
+            },
+            "summary": "Potential Possible hardcoded password: 'bearer' vulnerability in auth.py \u2014 /tmp/nullbreach_clones/disl_miniproject_3732e1b6/backend/routers/auth.py:43",
+            "recommended_action": "defer",
+            "user_decision": "defer",
+            "user_notes": "Auto-approved"
+          }
+        ],
+        "codeql_pending": true,
+        "total_files_analyzed": 50,
+        "analysis_duration_seconds": 6.53
+      }
+    },
+    "agent3_output": {
+      "__pydantic__": "Agent3Output",
+      "data": {
+        "scan_id": "3d15d78c-8b6a-44fc-ab66-11a91bd0797b",
+        "timestamp": "2026-04-23T18:06:53.217895+00:00",
+        "plans": [
+          {
+            "plan_id": "plan-23568397",
+            "hypothesis_id": "hyp-res-e014706c",
+            "attack_family": "unknown",
+            "priority_score": 0.5,
+            "steps": [
+              {
+                "step_number": 1,
+                "action": "Send single-quote probe",
+                "tool": "httpx",
+                "target": "Entire Public API Surface",
+                "method": "GET",
+                "headers": null,
+                "parameters": null,
+                "payload": null,
+                "expected_indicator": "SQL error in response",
+                "fallback": null
+              },
+              {
+                "step_number": 2,
+                "action": "Send UNION SELECT probe",
+                "tool": "httpx",
+                "target": "Entire Public API Surface",
+                "method": "GET",
+                "headers": null,
+                "parameters": null,
+                "payload": null,
+                "expected_indicator": "Column data leakage",
+                "fallback": "Try variant payload for step 2"
+              }
+            ],
+            "preconditions": [
+              "Target sandbox is running"
+            ],
+            "pivot_rationale": "Initial plan for unknown against Entire Public API Surface. Exploitability confidence: 0.50.",
+            "estimated_noise_level": "medium"
+          }
+        ],
+        "skipped_families": [],
+        "loop_iteration": 1,
+        "memory_summary": {
+          "family_stats": {},
+          "infra_indicators": [],
+          "total_prior_attempts": 0
+        }
+      }
+    },
+    "agent4_output": {
+      "__pydantic__": "Agent4Output",
+      "data": {
+        "scan_id": "3d15d78c-8b6a-44fc-ab66-11a91bd0797b",
+        "timestamp": "2026-04-23T18:06:54.337806+00:00",
+        "attempts": [
+          {
+            "attempt_id": "att-70650d8d",
+            "timestamp": "2026-04-23T18:06:53.223951+00:00",
+            "plan_id": "plan-23568397",
+            "target": "Entire Public API Surface",
+            "attack_type": "Send single-quote probe",
+            "attack_family": "unknown",
+            "payload": "http://172.28.0.2:80Entire Public API Surface",
+            "result": "failure",
+            "failure_class": "timeout",
+            "failure_reason": "Request failed: Invalid port: '80Entire Public API Surface'",
+            "infra_indicators": [],
+            "response_indicators": [],
+            "response_code": 0,
+            "response_time_ms": 0.36,
+            "evidence": null
+          },
+          {
+            "attempt_id": "att-bf159c1b",
+            "timestamp": "2026-04-23T18:06:53.930542+00:00",
+            "plan_id": "plan-23568397",
+            "target": "Entire Public API Surface",
+            "attack_type": "Send UNION SELECT probe",
+            "attack_family": "unknown",
+            "payload": "http://172.28.0.2:80Entire Public API Surface",
+            "result": "failure",
+            "failure_class": "timeout",
+            "failure_reason": "Request failed: Invalid port: '80Entire Public API Surface'",
+            "infra_indicators": [],
+            "response_indicators": [],
+            "response_code": 0,
+            "response_time_ms": 0.43,
+            "evidence": null
+          }
+        ],
+        "pivot_reasoning": [],
+        "successful_exploits": [],
+        "should_retry": false,
+        "retry_context": null,
+        "loop_iteration": 1
+      }
+    },
+    "agent5_output": {
+      "__pydantic__": "Agent5Output",
+      "data": {
+        "scan_id": "3d15d78c-8b6a-44fc-ab66-11a91bd0797b",
+        "timestamp": "2026-04-23T18:06:55.257708+00:00",
+        "patches": [
+          {
+            "patch_id": "patch-9f1ecff0",
+            "vulnerability_id": "hyp-res-e014706c",
+            "file": "Entire Public API Surface",
+            "unified_diff": "--- a/Entire Public API Surface\n+++ b/Entire Public API Surface\n@@ -1,1 +1,1 @@\n-    # TODO: Fix Missing Rate Limiting / Denial of Service (DoS) vu\n+    # FIXED: Applied security patch \u2014 see explanation\n",
+            "break_risk": {
+              "risk_level": "medium",
+              "affected_components": [
+                "Entire Public API Surface"
+              ],
+              "description": "Default assessment for medium vulnerability. Manual review required \u2014 no LLM risk analysis available.",
+              "mitigation": "Run full test suite after applying patch.",
+              "test_recommendations": [
+                "Test Entire Public API Surface with normal inputs",
+                "Test Entire Public API Surface with the original exploit payload",
+                "Run regression test suite"
+              ]
+            },
+            "explanation": "Fix for: Missing Rate Limiting / Denial of Service (DoS) vulnerability\nTest: Verify that the endpoint no longer accepts malicious input for Entire Public API Surface",
+            "requires_human_approval": true,
+            "human_approved": true,
+            "approval_notes": null
+          }
+        ],
+        "overall_break_risk": "medium",
+        "dependencies_affected": []
+      }
+    },
+    "agent6_output": null,
+    "approved_findings": [
+      {
+        "__pydantic__": "VulnHypothesis",
+        "data": {
+          "hypothesis_id": "hyp-res-e014706c",
+          "hypothesis": "Missing Rate Limiting / Denial of Service (DoS) vulnerability",
+          "reason": "The project identifies as a web application but no known rate-limiting middleware was detected in the dependency stack or code imports.",
+          "attack_surface": "Entire Public API Surface",
+          "confidence": {
+            "static_confidence": 0.8,
+            "exploitability_confidence": 0.5
+          },
+          "data_flow_trace": [],
+          "why_not_vulnerable": "Could be mitigated by an external WAF or load balancer (e.g., Cloudflare, Nginx), but lack of application-level defense is risky.",
+          "severity": "medium",
+          "exploitability_notes": "An attacker could overwhelm the application with requests, leading to resource exhaustion or server death.",
+          "related_cves": [],
+          "static_findings": [
+            "heuristic-missing-ratelimit"
+          ]
+        }
+      }
+    ],
+    "dismissed_findings": [],
+    "current_loop": 0,
+    "should_retry": false,
+    "retry_context": null,
+    "best_strategy_score": 0.5,
+    "loop_exit_reason": null,
+    "triage_approved": true,
+    "secrets_redacted_count": 0,
+    "checkpoint_enabled": true,
+    "delta_baseline_scan_id": null,
+    "emit_fn": {
+      "__type__": "function"
+    },
+    "errors": [],
+    "completed": false
+  }
+}

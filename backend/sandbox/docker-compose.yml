@@ -13,6 +13,8 @@ services:
     image: vulnerables/web-dvwa
     container_name: nullbreach_target
     restart: unless-stopped
+    ports:
+      - "8081:80"
     environment:
       - MYSQL_DATABASE=dvwa
       - MYSQL_USER=dvwa
@@ -20,8 +22,6 @@ services:
       - MYSQL_ROOT_PASSWORD=root_p4ss
     networks:
       - sandbox_net
-    # NO host volume mounts — target runs fully isolated
-    # NO privileged mode
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:80"]
       interval: 15s
@@ -46,7 +46,6 @@ services:
       - MYSQL_ROOT_PASSWORD=root_p4ss
     networks:
       - sandbox_net
-    # Data is ephemeral — no volumes
     deploy:
       resources:
         limits:
@@ -58,10 +57,12 @@ services:
     image: bkimminich/juice-shop
     container_name: nullbreach_juiceshop
     restart: unless-stopped
+    ports:
+      - "3001:3000"
     networks:
       - sandbox_net
     profiles:
-      - juiceshop   # Only starts when explicitly requested
+      - juiceshop
     deploy:
       resources:
         limits:
@@ -72,8 +73,3 @@ services:
 networks:
   sandbox_net:
     driver: bridge
-    internal: true    # CRITICAL: no external internet access from sandbox
-    ipam:
-      driver: default
-      config:
-        - subnet: 172.28.0.0/16

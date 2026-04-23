@@ -1,0 +1,909 @@
+{
+  "scan_id": "5240ce05-4276-429f-a8d3-af5e8dbb7be1",
+  "node_name": "agent3",
+  "timestamp": "2026-04-23T13:30:38.425959+00:00",
+  "state": {
+    "scan_id": "5240ce05-4276-429f-a8d3-af5e8dbb7be1",
+    "repo_path": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo",
+    "max_loops": 1,
+    "memory_backend": "sqlite",
+    "agent1_output": {
+      "__pydantic__": "Agent1Output",
+      "data": {
+        "scan_id": "5240ce05-4276-429f-a8d3-af5e8dbb7be1",
+        "timestamp": "2026-04-23T13:30:21.909944+00:00",
+        "tech_stack": [
+          {
+            "name": "flask",
+            "version": null,
+            "category": "framework",
+            "detection_source": "import"
+          }
+        ],
+        "stack_fingerprint": "flask@unknown",
+        "cve_matches": [],
+        "ast_insights": [
+          {
+            "file": "app.py",
+            "pattern": "sql_injection",
+            "context": "    # VULNERABLE: Returns any order without checking ownership\n    cursor.execute(f\"SELECT * FROM orders WHERE id = {order_id}\")\n    order = cursor.fetchone()",
+            "risk_indicator": "execute(f\"",
+            "line_range": [
+              55,
+              55
+            ]
+          }
+        ],
+        "entry_points": [
+          "/admin/panel",
+          "/api/orders/<int:order_id>",
+          "/api/users"
+        ],
+        "file_manifest": {
+          "app.py": 547
+        },
+        "warnings": [
+          "LLM enrichment failed: name 'scan_id' is not defined"
+        ]
+      }
+    },
+    "agent2_output": {
+      "__pydantic__": "Agent2Output",
+      "data": {
+        "scan_id": "5240ce05-4276-429f-a8d3-af5e8dbb7be1",
+        "timestamp": "2026-04-23T13:30:38.409914+00:00",
+        "static_findings": [
+          {
+            "tool": "semgrep",
+            "rule_id": "python.django.security.injection.sql.sql-injection-using-db-cursor-execute.sql-injection-db-cursor-execute",
+            "file": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "line": 19,
+            "message": "User-controlled data from a request is passed to 'execute()'. This could lead to a SQL injection and therefore protected information could be leaked. Instead, use django's QuerySets, which are built with query parameterization and therefore not vulnerable to sql injection. For example, you could use `Entry.objects.filter(date=2006)`.",
+            "severity": "medium",
+            "snippet": "requires login",
+            "cwe": "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+          },
+          {
+            "tool": "semgrep",
+            "rule_id": "python.django.security.injection.tainted-sql-string.tainted-sql-string",
+            "file": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "line": 25,
+            "message": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using the Django object-relational mappers (ORM) instead of raw SQL queries.",
+            "severity": "high",
+            "snippet": "requires login",
+            "cwe": "CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes"
+          },
+          {
+            "tool": "semgrep",
+            "rule_id": "python.flask.security.injection.tainted-sql-string.tainted-sql-string",
+            "file": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "line": 25,
+            "message": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries.",
+            "severity": "high",
+            "snippet": "requires login",
+            "cwe": "CWE-704: Incorrect Type Conversion or Cast"
+          },
+          {
+            "tool": "semgrep",
+            "rule_id": "python.lang.security.audit.formatted-sql-query.formatted-sql-query",
+            "file": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "line": 26,
+            "message": "Detected possible formatted SQL query. Use parameterized queries instead.",
+            "severity": "medium",
+            "snippet": "requires login",
+            "cwe": "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+          },
+          {
+            "tool": "semgrep",
+            "rule_id": "python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query",
+            "file": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "line": 26,
+            "message": "Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL Injection. In order to execute raw query safely, prepared statement should be used. SQLAlchemy provides TextualSQL to easily used prepared statement with named parameters. For complex SQL composition, use SQL Expression Language or Schema Definition Language. In most cases, SQLAlchemy ORM will be a better option.",
+            "severity": "high",
+            "snippet": "requires login",
+            "cwe": "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+          },
+          {
+            "tool": "semgrep",
+            "rule_id": "generic.secrets.security.detected-jwt-token.detected-jwt-token",
+            "file": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "line": 43,
+            "message": "JWT token detected",
+            "severity": "high",
+            "snippet": "requires login",
+            "cwe": "CWE-321: Use of Hard-coded Cryptographic Key"
+          },
+          {
+            "tool": "semgrep",
+            "rule_id": "python.lang.security.audit.formatted-sql-query.formatted-sql-query",
+            "file": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "line": 55,
+            "message": "Detected possible formatted SQL query. Use parameterized queries instead.",
+            "severity": "medium",
+            "snippet": "requires login",
+            "cwe": "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+          },
+          {
+            "tool": "semgrep",
+            "rule_id": "python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query",
+            "file": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "line": 55,
+            "message": "Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL Injection. In order to execute raw query safely, prepared statement should be used. SQLAlchemy provides TextualSQL to easily used prepared statement with named parameters. For complex SQL composition, use SQL Expression Language or Schema Definition Language. In most cases, SQLAlchemy ORM will be a better option.",
+            "severity": "high",
+            "snippet": "requires login",
+            "cwe": "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+          },
+          {
+            "tool": "semgrep",
+            "rule_id": "python.flask.security.injection.tainted-sql-string.tainted-sql-string",
+            "file": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "line": 55,
+            "message": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries.",
+            "severity": "high",
+            "snippet": "requires login",
+            "cwe": "CWE-704: Incorrect Type Conversion or Cast"
+          },
+          {
+            "tool": "semgrep",
+            "rule_id": "python.flask.security.audit.debug-enabled.debug-enabled",
+            "file": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "line": 74,
+            "message": "Detected Flask app with debug=True. Do not deploy to production with this flag enabled as it will leak sensitive information. Instead, consider using Flask configuration variables or setting 'debug' using system environment variables.",
+            "severity": "medium",
+            "snippet": "requires login",
+            "cwe": "CWE-489: Active Debug Code"
+          }
+        ],
+        "hypotheses": [
+          {
+            "hypothesis_id": "hyp-a3229b20",
+            "hypothesis": "User-controlled data from a request is passed to 'execute()'. This could lead to a SQL injection and therefore protected information could be leaked. Instead, use django's QuerySets, which are built with query parameterization and therefore not vulnerable to sql injection. For example, you could use `Entry.objects.filter(date=2006)`.",
+            "reason": "Detected by semgrep (rule: python.django.security.injection.sql.sql-injection-using-db-cursor-execute.sql-injection-db-cursor-execute)",
+            "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "confidence": {
+              "static_confidence": 0.6,
+              "exploitability_confidence": 0.3
+            },
+            "data_flow_trace": [],
+            "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+            "severity": "medium",
+            "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 19. CWE: CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection').",
+            "related_cves": [],
+            "static_findings": [
+              "python.django.security.injection.sql.sql-injection-using-db-cursor-execute.sql-injection-db-cursor-execute"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-d4ae95eb",
+            "hypothesis": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using the Django object-relational mappers (ORM) instead of raw SQL queries.",
+            "reason": "Detected by semgrep (rule: python.django.security.injection.tainted-sql-string.tainted-sql-string)",
+            "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "confidence": {
+              "static_confidence": 0.75,
+              "exploitability_confidence": 0.4
+            },
+            "data_flow_trace": [],
+            "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+            "severity": "high",
+            "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 25. CWE: CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes.",
+            "related_cves": [],
+            "static_findings": [
+              "python.django.security.injection.tainted-sql-string.tainted-sql-string"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-79e86207",
+            "hypothesis": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries.",
+            "reason": "Detected by semgrep (rule: python.flask.security.injection.tainted-sql-string.tainted-sql-string)",
+            "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "confidence": {
+              "static_confidence": 0.75,
+              "exploitability_confidence": 0.4
+            },
+            "data_flow_trace": [],
+            "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+            "severity": "high",
+            "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 25. CWE: CWE-704: Incorrect Type Conversion or Cast.",
+            "related_cves": [],
+            "static_findings": [
+              "python.flask.security.injection.tainted-sql-string.tainted-sql-string"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-30b63a47",
+            "hypothesis": "Detected possible formatted SQL query. Use parameterized queries instead.",
+            "reason": "Detected by semgrep (rule: python.lang.security.audit.formatted-sql-query.formatted-sql-query)",
+            "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "confidence": {
+              "static_confidence": 0.6,
+              "exploitability_confidence": 0.3
+            },
+            "data_flow_trace": [],
+            "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+            "severity": "medium",
+            "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 26. CWE: CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection').",
+            "related_cves": [],
+            "static_findings": [
+              "python.lang.security.audit.formatted-sql-query.formatted-sql-query"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-218e8bd3",
+            "hypothesis": "Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL Injection. In order to execute raw query safely, prepared statement should be used. SQLAlchemy provides TextualSQL to easily used prepared statement with named parameters. For complex SQL composition, use SQL Expression Language or Schema Definition Language. In most cases, SQLAlchemy ORM will be a better option.",
+            "reason": "Detected by semgrep (rule: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query)",
+            "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "confidence": {
+              "static_confidence": 0.75,
+              "exploitability_confidence": 0.4
+            },
+            "data_flow_trace": [],
+            "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+            "severity": "high",
+            "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 26. CWE: CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection').",
+            "related_cves": [],
+            "static_findings": [
+              "python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-9cbe6c66",
+            "hypothesis": "JWT token detected",
+            "reason": "Detected by semgrep (rule: generic.secrets.security.detected-jwt-token.detected-jwt-token)",
+            "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "confidence": {
+              "static_confidence": 0.75,
+              "exploitability_confidence": 0.4
+            },
+            "data_flow_trace": [],
+            "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+            "severity": "high",
+            "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 43. CWE: CWE-321: Use of Hard-coded Cryptographic Key.",
+            "related_cves": [],
+            "static_findings": [
+              "generic.secrets.security.detected-jwt-token.detected-jwt-token"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-1f8a6456",
+            "hypothesis": "Detected possible formatted SQL query. Use parameterized queries instead.",
+            "reason": "Detected by semgrep (rule: python.lang.security.audit.formatted-sql-query.formatted-sql-query)",
+            "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "confidence": {
+              "static_confidence": 0.6,
+              "exploitability_confidence": 0.3
+            },
+            "data_flow_trace": [],
+            "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+            "severity": "medium",
+            "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 55. CWE: CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection').",
+            "related_cves": [],
+            "static_findings": [
+              "python.lang.security.audit.formatted-sql-query.formatted-sql-query"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-eb69ee5c",
+            "hypothesis": "Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL Injection. In order to execute raw query safely, prepared statement should be used. SQLAlchemy provides TextualSQL to easily used prepared statement with named parameters. For complex SQL composition, use SQL Expression Language or Schema Definition Language. In most cases, SQLAlchemy ORM will be a better option.",
+            "reason": "Detected by semgrep (rule: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query)",
+            "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "confidence": {
+              "static_confidence": 0.75,
+              "exploitability_confidence": 0.4
+            },
+            "data_flow_trace": [],
+            "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+            "severity": "high",
+            "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 55. CWE: CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection').",
+            "related_cves": [],
+            "static_findings": [
+              "python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-aca090fa",
+            "hypothesis": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries.",
+            "reason": "Detected by semgrep (rule: python.flask.security.injection.tainted-sql-string.tainted-sql-string)",
+            "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "confidence": {
+              "static_confidence": 0.75,
+              "exploitability_confidence": 0.4
+            },
+            "data_flow_trace": [],
+            "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+            "severity": "high",
+            "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 55. CWE: CWE-704: Incorrect Type Conversion or Cast.",
+            "related_cves": [],
+            "static_findings": [
+              "python.flask.security.injection.tainted-sql-string.tainted-sql-string"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-af6d8a0d",
+            "hypothesis": "Detected Flask app with debug=True. Do not deploy to production with this flag enabled as it will leak sensitive information. Instead, consider using Flask configuration variables or setting 'debug' using system environment variables.",
+            "reason": "Detected by semgrep (rule: python.flask.security.audit.debug-enabled.debug-enabled)",
+            "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "confidence": {
+              "static_confidence": 0.6,
+              "exploitability_confidence": 0.3
+            },
+            "data_flow_trace": [],
+            "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+            "severity": "medium",
+            "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 74. CWE: CWE-489: Active Debug Code.",
+            "related_cves": [],
+            "static_findings": [
+              "python.flask.security.audit.debug-enabled.debug-enabled"
+            ]
+          }
+        ],
+        "triage_manifest": [
+          {
+            "hypothesis_id": "hyp-d4ae95eb",
+            "severity": "high",
+            "confidence": {
+              "static_confidence": 0.75,
+              "exploitability_confidence": 0.4
+            },
+            "summary": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using the Django object-relational mappers (ORM) instead of raw SQL queries. \u2014 /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "recommended_action": "exploit",
+            "user_decision": "exploit",
+            "user_notes": "Auto-approved"
+          },
+          {
+            "hypothesis_id": "hyp-79e86207",
+            "severity": "high",
+            "confidence": {
+              "static_confidence": 0.75,
+              "exploitability_confidence": 0.4
+            },
+            "summary": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries. \u2014 /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "recommended_action": "exploit",
+            "user_decision": "exploit",
+            "user_notes": "Auto-approved"
+          },
+          {
+            "hypothesis_id": "hyp-218e8bd3",
+            "severity": "high",
+            "confidence": {
+              "static_confidence": 0.75,
+              "exploitability_confidence": 0.4
+            },
+            "summary": "Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL Injection. In order to execute raw query safely, prepared statement should be used. SQLAlchemy provides TextualSQL to easily used prepared statement with named parameters. For complex SQL composition, use SQL Expression Language or Schema Definition Language. In most cases, SQLAlchemy ORM will be a better option. \u2014 /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "recommended_action": "exploit",
+            "user_decision": "exploit",
+            "user_notes": "Auto-approved"
+          },
+          {
+            "hypothesis_id": "hyp-9cbe6c66",
+            "severity": "high",
+            "confidence": {
+              "static_confidence": 0.75,
+              "exploitability_confidence": 0.4
+            },
+            "summary": "JWT token detected \u2014 /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "recommended_action": "exploit",
+            "user_decision": "exploit",
+            "user_notes": "Auto-approved"
+          },
+          {
+            "hypothesis_id": "hyp-eb69ee5c",
+            "severity": "high",
+            "confidence": {
+              "static_confidence": 0.75,
+              "exploitability_confidence": 0.4
+            },
+            "summary": "Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL Injection. In order to execute raw query safely, prepared statement should be used. SQLAlchemy provides TextualSQL to easily used prepared statement with named parameters. For complex SQL composition, use SQL Expression Language or Schema Definition Language. In most cases, SQLAlchemy ORM will be a better option. \u2014 /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "recommended_action": "exploit",
+            "user_decision": "exploit",
+            "user_notes": "Auto-approved"
+          },
+          {
+            "hypothesis_id": "hyp-aca090fa",
+            "severity": "high",
+            "confidence": {
+              "static_confidence": 0.75,
+              "exploitability_confidence": 0.4
+            },
+            "summary": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries. \u2014 /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "recommended_action": "exploit",
+            "user_decision": "exploit",
+            "user_notes": "Auto-approved"
+          },
+          {
+            "hypothesis_id": "hyp-a3229b20",
+            "severity": "medium",
+            "confidence": {
+              "static_confidence": 0.6,
+              "exploitability_confidence": 0.3
+            },
+            "summary": "User-controlled data from a request is passed to 'execute()'. This could lead to a SQL injection and therefore protected information could be leaked. Instead, use django's QuerySets, which are built with query parameterization and therefore not vulnerable to sql injection. For example, you could use `Entry.objects.filter(date=2006)`. \u2014 /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "recommended_action": "exploit",
+            "user_decision": "exploit",
+            "user_notes": "Auto-approved"
+          },
+          {
+            "hypothesis_id": "hyp-30b63a47",
+            "severity": "medium",
+            "confidence": {
+              "static_confidence": 0.6,
+              "exploitability_confidence": 0.3
+            },
+            "summary": "Detected possible formatted SQL query. Use parameterized queries instead. \u2014 /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "recommended_action": "exploit",
+            "user_decision": "exploit",
+            "user_notes": "Auto-approved"
+          },
+          {
+            "hypothesis_id": "hyp-1f8a6456",
+            "severity": "medium",
+            "confidence": {
+              "static_confidence": 0.6,
+              "exploitability_confidence": 0.3
+            },
+            "summary": "Detected possible formatted SQL query. Use parameterized queries instead. \u2014 /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "recommended_action": "exploit",
+            "user_decision": "exploit",
+            "user_notes": "Auto-approved"
+          },
+          {
+            "hypothesis_id": "hyp-af6d8a0d",
+            "severity": "medium",
+            "confidence": {
+              "static_confidence": 0.6,
+              "exploitability_confidence": 0.3
+            },
+            "summary": "Detected Flask app with debug=True. Do not deploy to production with this flag enabled as it will leak sensitive information. Instead, consider using Flask configuration variables or setting 'debug' using system environment variables. \u2014 /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+            "recommended_action": "exploit",
+            "user_decision": "exploit",
+            "user_notes": "Auto-approved"
+          }
+        ],
+        "codeql_pending": true,
+        "total_files_analyzed": 1,
+        "analysis_duration_seconds": 16.49
+      }
+    },
+    "agent3_output": {
+      "__pydantic__": "Agent3Output",
+      "data": {
+        "scan_id": "5240ce05-4276-429f-a8d3-af5e8dbb7be1",
+        "timestamp": "2026-04-23T13:30:38.425354+00:00",
+        "plans": [
+          {
+            "plan_id": "plan-be14540c",
+            "hypothesis_id": "hyp-d4ae95eb",
+            "attack_family": "sqli",
+            "priority_score": 0.4,
+            "steps": [
+              {
+                "step_number": 1,
+                "action": "Send single-quote probe",
+                "tool": "httpx",
+                "target": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+                "expected_indicator": "SQL error in response",
+                "fallback": null
+              },
+              {
+                "step_number": 2,
+                "action": "Send UNION SELECT probe",
+                "tool": "httpx",
+                "target": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+                "expected_indicator": "Column data leakage",
+                "fallback": "Try variant payload for step 2"
+              }
+            ],
+            "preconditions": [
+              "Target sandbox is running"
+            ],
+            "pivot_rationale": "Initial plan for sqli against /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py. Exploitability confidence: 0.40.",
+            "estimated_noise_level": "medium"
+          },
+          {
+            "plan_id": "plan-fc8ead4d",
+            "hypothesis_id": "hyp-79e86207",
+            "attack_family": "sqli",
+            "priority_score": 0.4,
+            "steps": [
+              {
+                "step_number": 1,
+                "action": "Send single-quote probe",
+                "tool": "httpx",
+                "target": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+                "expected_indicator": "SQL error in response",
+                "fallback": null
+              },
+              {
+                "step_number": 2,
+                "action": "Send UNION SELECT probe",
+                "tool": "httpx",
+                "target": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+                "expected_indicator": "Column data leakage",
+                "fallback": "Try variant payload for step 2"
+              }
+            ],
+            "preconditions": [
+              "Target sandbox is running"
+            ],
+            "pivot_rationale": "Initial plan for sqli against /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py. Exploitability confidence: 0.40.",
+            "estimated_noise_level": "medium"
+          },
+          {
+            "plan_id": "plan-8f5c5413",
+            "hypothesis_id": "hyp-218e8bd3",
+            "attack_family": "sqli",
+            "priority_score": 0.4,
+            "steps": [
+              {
+                "step_number": 1,
+                "action": "Send single-quote probe",
+                "tool": "httpx",
+                "target": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+                "expected_indicator": "SQL error in response",
+                "fallback": null
+              },
+              {
+                "step_number": 2,
+                "action": "Send UNION SELECT probe",
+                "tool": "httpx",
+                "target": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+                "expected_indicator": "Column data leakage",
+                "fallback": "Try variant payload for step 2"
+              }
+            ],
+            "preconditions": [
+              "Target sandbox is running"
+            ],
+            "pivot_rationale": "Initial plan for sqli against /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py. Exploitability confidence: 0.40.",
+            "estimated_noise_level": "medium"
+          },
+          {
+            "plan_id": "plan-648efbd8",
+            "hypothesis_id": "hyp-9cbe6c66",
+            "attack_family": "unknown",
+            "priority_score": 0.4,
+            "steps": [
+              {
+                "step_number": 1,
+                "action": "Send single-quote probe",
+                "tool": "httpx",
+                "target": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+                "expected_indicator": "SQL error in response",
+                "fallback": null
+              },
+              {
+                "step_number": 2,
+                "action": "Send UNION SELECT probe",
+                "tool": "httpx",
+                "target": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+                "expected_indicator": "Column data leakage",
+                "fallback": "Try variant payload for step 2"
+              }
+            ],
+            "preconditions": [
+              "Target sandbox is running"
+            ],
+            "pivot_rationale": "Initial plan for unknown against /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py. Exploitability confidence: 0.40.",
+            "estimated_noise_level": "medium"
+          },
+          {
+            "plan_id": "plan-ba80d5f2",
+            "hypothesis_id": "hyp-eb69ee5c",
+            "attack_family": "sqli",
+            "priority_score": 0.4,
+            "steps": [
+              {
+                "step_number": 1,
+                "action": "Send single-quote probe",
+                "tool": "httpx",
+                "target": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+                "expected_indicator": "SQL error in response",
+                "fallback": null
+              },
+              {
+                "step_number": 2,
+                "action": "Send UNION SELECT probe",
+                "tool": "httpx",
+                "target": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+                "expected_indicator": "Column data leakage",
+                "fallback": "Try variant payload for step 2"
+              }
+            ],
+            "preconditions": [
+              "Target sandbox is running"
+            ],
+            "pivot_rationale": "Initial plan for sqli against /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py. Exploitability confidence: 0.40.",
+            "estimated_noise_level": "medium"
+          },
+          {
+            "plan_id": "plan-3c9672e1",
+            "hypothesis_id": "hyp-aca090fa",
+            "attack_family": "sqli",
+            "priority_score": 0.4,
+            "steps": [
+              {
+                "step_number": 1,
+                "action": "Send single-quote probe",
+                "tool": "httpx",
+                "target": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+                "expected_indicator": "SQL error in response",
+                "fallback": null
+              },
+              {
+                "step_number": 2,
+                "action": "Send UNION SELECT probe",
+                "tool": "httpx",
+                "target": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+                "expected_indicator": "Column data leakage",
+                "fallback": "Try variant payload for step 2"
+              }
+            ],
+            "preconditions": [
+              "Target sandbox is running"
+            ],
+            "pivot_rationale": "Initial plan for sqli against /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py. Exploitability confidence: 0.40.",
+            "estimated_noise_level": "medium"
+          }
+        ],
+        "skipped_families": [
+          {
+            "hypothesis_id": "hyp-a3229b20",
+            "family": "sqli",
+            "reason": "exploitability_confidence (0.30) below threshold (0.4)",
+            "action": "gather_more_context"
+          },
+          {
+            "hypothesis_id": "hyp-30b63a47",
+            "family": "sqli",
+            "reason": "exploitability_confidence (0.30) below threshold (0.4)",
+            "action": "gather_more_context"
+          },
+          {
+            "hypothesis_id": "hyp-1f8a6456",
+            "family": "sqli",
+            "reason": "exploitability_confidence (0.30) below threshold (0.4)",
+            "action": "gather_more_context"
+          },
+          {
+            "hypothesis_id": "hyp-af6d8a0d",
+            "family": "unknown",
+            "reason": "exploitability_confidence (0.30) below threshold (0.4)",
+            "action": "gather_more_context"
+          }
+        ],
+        "loop_iteration": 1,
+        "memory_summary": {
+          "family_stats": {},
+          "infra_indicators": [],
+          "total_prior_attempts": 0
+        }
+      }
+    },
+    "agent4_output": null,
+    "agent5_output": null,
+    "agent6_output": null,
+    "approved_findings": [
+      {
+        "__pydantic__": "VulnHypothesis",
+        "data": {
+          "hypothesis_id": "hyp-d4ae95eb",
+          "hypothesis": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using the Django object-relational mappers (ORM) instead of raw SQL queries.",
+          "reason": "Detected by semgrep (rule: python.django.security.injection.tainted-sql-string.tainted-sql-string)",
+          "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+          "confidence": {
+            "static_confidence": 0.75,
+            "exploitability_confidence": 0.4
+          },
+          "data_flow_trace": [],
+          "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+          "severity": "high",
+          "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 25. CWE: CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes.",
+          "related_cves": [],
+          "static_findings": [
+            "python.django.security.injection.tainted-sql-string.tainted-sql-string"
+          ]
+        }
+      },
+      {
+        "__pydantic__": "VulnHypothesis",
+        "data": {
+          "hypothesis_id": "hyp-79e86207",
+          "hypothesis": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries.",
+          "reason": "Detected by semgrep (rule: python.flask.security.injection.tainted-sql-string.tainted-sql-string)",
+          "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+          "confidence": {
+            "static_confidence": 0.75,
+            "exploitability_confidence": 0.4
+          },
+          "data_flow_trace": [],
+          "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+          "severity": "high",
+          "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 25. CWE: CWE-704: Incorrect Type Conversion or Cast.",
+          "related_cves": [],
+          "static_findings": [
+            "python.flask.security.injection.tainted-sql-string.tainted-sql-string"
+          ]
+        }
+      },
+      {
+        "__pydantic__": "VulnHypothesis",
+        "data": {
+          "hypothesis_id": "hyp-218e8bd3",
+          "hypothesis": "Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL Injection. In order to execute raw query safely, prepared statement should be used. SQLAlchemy provides TextualSQL to easily used prepared statement with named parameters. For complex SQL composition, use SQL Expression Language or Schema Definition Language. In most cases, SQLAlchemy ORM will be a better option.",
+          "reason": "Detected by semgrep (rule: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query)",
+          "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+          "confidence": {
+            "static_confidence": 0.75,
+            "exploitability_confidence": 0.4
+          },
+          "data_flow_trace": [],
+          "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+          "severity": "high",
+          "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 26. CWE: CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection').",
+          "related_cves": [],
+          "static_findings": [
+            "python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query"
+          ]
+        }
+      },
+      {
+        "__pydantic__": "VulnHypothesis",
+        "data": {
+          "hypothesis_id": "hyp-9cbe6c66",
+          "hypothesis": "JWT token detected",
+          "reason": "Detected by semgrep (rule: generic.secrets.security.detected-jwt-token.detected-jwt-token)",
+          "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+          "confidence": {
+            "static_confidence": 0.75,
+            "exploitability_confidence": 0.4
+          },
+          "data_flow_trace": [],
+          "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+          "severity": "high",
+          "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 43. CWE: CWE-321: Use of Hard-coded Cryptographic Key.",
+          "related_cves": [],
+          "static_findings": [
+            "generic.secrets.security.detected-jwt-token.detected-jwt-token"
+          ]
+        }
+      },
+      {
+        "__pydantic__": "VulnHypothesis",
+        "data": {
+          "hypothesis_id": "hyp-eb69ee5c",
+          "hypothesis": "Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL Injection. In order to execute raw query safely, prepared statement should be used. SQLAlchemy provides TextualSQL to easily used prepared statement with named parameters. For complex SQL composition, use SQL Expression Language or Schema Definition Language. In most cases, SQLAlchemy ORM will be a better option.",
+          "reason": "Detected by semgrep (rule: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query)",
+          "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+          "confidence": {
+            "static_confidence": 0.75,
+            "exploitability_confidence": 0.4
+          },
+          "data_flow_trace": [],
+          "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+          "severity": "high",
+          "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 55. CWE: CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection').",
+          "related_cves": [],
+          "static_findings": [
+            "python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query"
+          ]
+        }
+      },
+      {
+        "__pydantic__": "VulnHypothesis",
+        "data": {
+          "hypothesis_id": "hyp-aca090fa",
+          "hypothesis": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries.",
+          "reason": "Detected by semgrep (rule: python.flask.security.injection.tainted-sql-string.tainted-sql-string)",
+          "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+          "confidence": {
+            "static_confidence": 0.75,
+            "exploitability_confidence": 0.4
+          },
+          "data_flow_trace": [],
+          "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+          "severity": "high",
+          "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 55. CWE: CWE-704: Incorrect Type Conversion or Cast.",
+          "related_cves": [],
+          "static_findings": [
+            "python.flask.security.injection.tainted-sql-string.tainted-sql-string"
+          ]
+        }
+      },
+      {
+        "__pydantic__": "VulnHypothesis",
+        "data": {
+          "hypothesis_id": "hyp-a3229b20",
+          "hypothesis": "User-controlled data from a request is passed to 'execute()'. This could lead to a SQL injection and therefore protected information could be leaked. Instead, use django's QuerySets, which are built with query parameterization and therefore not vulnerable to sql injection. For example, you could use `Entry.objects.filter(date=2006)`.",
+          "reason": "Detected by semgrep (rule: python.django.security.injection.sql.sql-injection-using-db-cursor-execute.sql-injection-db-cursor-execute)",
+          "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+          "confidence": {
+            "static_confidence": 0.6,
+            "exploitability_confidence": 0.3
+          },
+          "data_flow_trace": [],
+          "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+          "severity": "medium",
+          "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 19. CWE: CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection').",
+          "related_cves": [],
+          "static_findings": [
+            "python.django.security.injection.sql.sql-injection-using-db-cursor-execute.sql-injection-db-cursor-execute"
+          ]
+        }
+      },
+      {
+        "__pydantic__": "VulnHypothesis",
+        "data": {
+          "hypothesis_id": "hyp-30b63a47",
+          "hypothesis": "Detected possible formatted SQL query. Use parameterized queries instead.",
+          "reason": "Detected by semgrep (rule: python.lang.security.audit.formatted-sql-query.formatted-sql-query)",
+          "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+          "confidence": {
+            "static_confidence": 0.6,
+            "exploitability_confidence": 0.3
+          },
+          "data_flow_trace": [],
+          "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+          "severity": "medium",
+          "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 26. CWE: CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection').",
+          "related_cves": [],
+          "static_findings": [
+            "python.lang.security.audit.formatted-sql-query.formatted-sql-query"
+          ]
+        }
+      },
+      {
+        "__pydantic__": "VulnHypothesis",
+        "data": {
+          "hypothesis_id": "hyp-1f8a6456",
+          "hypothesis": "Detected possible formatted SQL query. Use parameterized queries instead.",
+          "reason": "Detected by semgrep (rule: python.lang.security.audit.formatted-sql-query.formatted-sql-query)",
+          "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+          "confidence": {
+            "static_confidence": 0.6,
+            "exploitability_confidence": 0.3
+          },
+          "data_flow_trace": [],
+          "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+          "severity": "medium",
+          "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 55. CWE: CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection').",
+          "related_cves": [],
+          "static_findings": [
+            "python.lang.security.audit.formatted-sql-query.formatted-sql-query"
+          ]
+        }
+      },
+      {
+        "__pydantic__": "VulnHypothesis",
+        "data": {
+          "hypothesis_id": "hyp-af6d8a0d",
+          "hypothesis": "Detected Flask app with debug=True. Do not deploy to production with this flag enabled as it will leak sensitive information. Instead, consider using Flask configuration variables or setting 'debug' using system environment variables.",
+          "reason": "Detected by semgrep (rule: python.flask.security.audit.debug-enabled.debug-enabled)",
+          "attack_surface": "/home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py",
+          "confidence": {
+            "static_confidence": 0.6,
+            "exploitability_confidence": 0.3
+          },
+          "data_flow_trace": [],
+          "why_not_vulnerable": "Requires manual verification \u2014 static analysis may produce false positives. Input validation or sanitization may exist upstream.",
+          "severity": "medium",
+          "exploitability_notes": "Found in /home/arnav_kulkarni/Desktop/pentester/nullbreach/test_repo/app.py at line 74. CWE: CWE-489: Active Debug Code.",
+          "related_cves": [],
+          "static_findings": [
+            "python.flask.security.audit.debug-enabled.debug-enabled"
+          ]
+        }
+      }
+    ],
+    "dismissed_findings": [],
+    "current_loop": 0,
+    "should_retry": false,
+    "retry_context": null,
+    "best_strategy_score": 0.4,
+    "loop_exit_reason": null,
+    "triage_approved": true,
+    "secrets_redacted_count": 0,
+    "checkpoint_enabled": true,
+    "delta_baseline_scan_id": null,
+    "errors": [],
+    "completed": false
+  }
+}

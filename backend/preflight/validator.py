@@ -11,13 +11,13 @@ Checks:
   5. Prompt injection surface reduction (flags suspicious comment density)
 """
 
-from __future__ import annotations
-
 import logging
 import os
 import re
 import shutil
 import stat
+import subprocess
+import uuid
 import zipfile
 from pathlib import Path
 from typing import Optional
@@ -67,9 +67,15 @@ def validate_repo(
     if config is None:
         config = PreflightConfig()
     
-    repo_path = Path(path).resolve()
-    if not repo_path.exists():
-        raise ValueError(f"Path does not exist: {path}")
+    repo_path = Path(path)
+    
+    # Handle GitHub URL
+    if str(path).startswith(("http://", "https://")) and "github.com" in str(path):
+        repo_path = _handle_git_url(str(path))
+    else:
+        repo_path = repo_path.resolve()
+        if not repo_path.exists():
+            raise ValueError(f"Path does not exist: {path}")
     
     warnings: list[str] = []
     stats: dict = {}
@@ -117,23 +123,61 @@ def validate_repo(
         )
     
     # Collect final stats
-    total_files = sum(1 for _ in repo_path.rglob("*") if _.is_file())
+    all_remaining = [f for f in repo_path.rglob("*") if f.is_file()]
+    total_files = len(all_remaining)
+    total_lines = 0
+    for f in all_remaining:
+        try:
+            total_lines += sum(1 for _ in f.open(errors="replace"))
+        except Exception:
+            pass
+            
     stats["total_files_remaining"] = total_files
+    stats["files_scanned"] = total_files
+    stats["lines_scanned"] = total_lines
     stats["repo_path"] = str(repo_path)
     
     logger.info(
-        "Pre-flight validation complete: %d files, %d warnings",
-        total_files, len(warnings),
+        "Pre-flight validation complete: %d files, %d LOC, %d warnings",
+        total_files, total_lines, len(warnings),
     )
     
     return ValidationResult(
         safe=True,
+        resolved_path=str(repo_path),
         warnings=warnings,
         stats=stats,
         flagged_files=flagged_files,
         stripped_files=stripped_files,
         truncated_files=truncated_files,
     )
+
+
+def _handle_git_url(url: str) -> Path:
+    """Clones a git repo to a temporary directory."""
+    import tempfile
+    
+    tmp_root = Path(tempfile.gettempdir()) / "nullbreach_clones"
+    tmp_root.mkdir(exist_ok=True, parents=True)
+    
+    repo_name = url.strip("/").split("/")[-1].replace(".git", "")
+    target_dir = tmp_root / f"{repo_name}_{uuid.uuid4().hex[:8]}"
+    
+    logger.info("Cloning repository: %s to %s", url, target_dir)
+    try:
+        subprocess.run(
+            ["git", "clone", "--depth", "1", url, str(target_dir)], 
+            check=True, 
+            capture_output=True,
+            text=True
+        )
+        return target_dir
+    except subprocess.CalledProcessError as e:
+        logger.error("Git clone failed: %s", e.stderr)
+        raise ValueError(f"Failed to clone repository: {e.stderr}")
+    except Exception as e:
+        logger.error("Error during repo cloning: %s", e)
+        raise ValueError(f"Failed to clone repository: {str(e)}")
 
 
 # ─────────────────────────────────────────────────────────────

@@ -47,8 +47,8 @@ def run_bandit(
         "bandit",
         "-r",
         "-f", "json",
-        f"-l", severity_level.upper()[0],
-        f"-i", confidence_level.upper()[0],
+        "--severity-level", severity_level.lower(),
+        "--confidence-level", confidence_level.lower(),
     ]
     
     if exclude_dirs:
