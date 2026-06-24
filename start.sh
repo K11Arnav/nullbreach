@@ -20,12 +20,13 @@ if [ ! -f .env ]; then
 fi
 
 # Set environment
-export PYTHONPATH=$(pwd)/backend:$(pwd)/agents:$(pwd)/cache:$(pwd)
+export PYTHONPATH=$(pwd)
 export AUTO_APPROVE=true
+export LANGGRAPH_ALLOWED_MSGPACK_MODULES="backend.models.agent_outputs"
 
 # 1. Start Backend in background but piping to terminal
 echo -e "${GREEN}Launching FastAPI Backend on port 8000...${NC}"
-python3 backend/api/main.py &
+./venv/bin/python3 backend/main.py &
 BACKEND_PID=$!
 
 # 2. Start Frontend

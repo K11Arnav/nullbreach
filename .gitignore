@@ -45,3 +45,10 @@ reports/
 audit_trail/
 tmp/
 volatile/
+data/nullbreach_graph/
+.nullbreach-checkpoints/
+frontend/build_output*.txt
+.cve_cache/
+approval_audit.jsonl
+*.db
+.pytest_cache/

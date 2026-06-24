@@ -21,14 +21,14 @@ class TestSchemas:
     """Test Pydantic models and Anthropic tool schema generation."""
     
     def test_confidence_score_validation(self):
-        from schemas.agent_outputs import ConfidenceScore
+        from backend.models.agent_outputs import ConfidenceScore
         
         cs = ConfidenceScore(static_confidence=0.9, exploitability_confidence=0.2)
         assert cs.static_confidence == 0.9
         assert cs.exploitability_confidence == 0.2
     
     def test_confidence_score_bounds(self):
-        from schemas.agent_outputs import ConfidenceScore
+        from backend.models.agent_outputs import ConfidenceScore
         
         with pytest.raises(Exception):
             ConfidenceScore(static_confidence=1.5, exploitability_confidence=0.5)
@@ -37,7 +37,7 @@ class TestSchemas:
             ConfidenceScore(static_confidence=0.5, exploitability_confidence=-0.1)
     
     def test_vuln_hypothesis_requires_why_not(self):
-        from schemas.agent_outputs import (
+        from backend.models.agent_outputs import (
             VulnHypothesis, ConfidenceScore, Severity,
         )
         
@@ -58,7 +58,7 @@ class TestSchemas:
         assert hyp.confidence.static_confidence == 0.9
     
     def test_attack_attempt_failure_class(self):
-        from schemas.agent_outputs import (
+        from backend.models.agent_outputs import (
             AttackAttempt, AttackResult, FailureClass,
         )
         
@@ -78,7 +78,7 @@ class TestSchemas:
         assert len(attempt.infra_indicators) == 2
     
     def test_anthropic_tool_schema_generation(self):
-        from schemas.agent_outputs import (
+        from backend.models.agent_outputs import (
             Agent2Output, pydantic_to_anthropic_tool,
         )
         
@@ -93,7 +93,7 @@ class TestSchemas:
         assert tool["input_schema"]["type"] == "object"
     
     def test_all_agent_tools_exist(self):
-        from schemas.agent_outputs import AGENT_TOOLS
+        from backend.models.agent_outputs import AGENT_TOOLS
         
         expected = [
             "agent1_context_intel",
@@ -118,8 +118,8 @@ class TestPreflight:
     """Test preflight validation pipeline."""
     
     def test_validate_empty_repo(self, tmp_path):
-        from preflight.validator import validate_repo
-        from schemas.agent_outputs import PreflightConfig
+        from backend.services.preflight.validator import validate_repo
+        from backend.models.agent_outputs import PreflightConfig
         
         # Create a minimal repo
         (tmp_path / "main.py").write_text("print('hello')")
@@ -128,8 +128,8 @@ class TestPreflight:
         assert result.safe is True
     
     def test_binary_stripping(self, tmp_path):
-        from preflight.validator import validate_repo
-        from schemas.agent_outputs import PreflightConfig
+        from backend.services.preflight.validator import validate_repo
+        from backend.models.agent_outputs import PreflightConfig
         
         # Create text and binary files
         (tmp_path / "main.py").write_text("print('hello')")
@@ -140,7 +140,7 @@ class TestPreflight:
         assert not (tmp_path / "image.png").exists()
     
     def test_symlink_escape_detection(self, tmp_path):
-        from preflight.validator import validate_repo
+        from backend.services.preflight.validator import validate_repo
         
         # Create a symlink that escapes the repo
         main_file = tmp_path / "main.py"
@@ -153,8 +153,8 @@ class TestPreflight:
             validate_repo(str(tmp_path))
     
     def test_injection_flagging(self, tmp_path):
-        from preflight.validator import validate_repo
-        from schemas.agent_outputs import PreflightConfig
+        from backend.services.preflight.validator import validate_repo
+        from backend.models.agent_outputs import PreflightConfig
         
         suspicious = tmp_path / "evil.py"
         suspicious.write_text(
@@ -173,7 +173,7 @@ class TestPreflight:
     
     def test_zip_bomb_detection(self, tmp_path):
         import zipfile
-        from preflight.validator import check_zip_bomb
+        from backend.services.preflight.validator import check_zip_bomb
         
         # Create a normal zip
         zip_path = tmp_path / "normal.zip"
@@ -192,37 +192,37 @@ class TestSecretScrubber:
     """Test secret scrubbing at file and chunk level."""
     
     def test_scrub_aws_key(self):
-        from preflight.secret_scrubber import scrub_prompt_chunk
+        from backend.services.preflight.secret_scrubber import scrub_prompt_chunk
         
         content = 'AWS_SECRET_KEY = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"'
         result = scrub_prompt_chunk(content)
-        assert result.redaction_count > 0
-        assert "[REDACTED:" in result.content
+        assert len(result[1]) > 0
+        assert "[REDACTED:" in result[0]
     
     def test_scrub_github_token(self):
-        from preflight.secret_scrubber import scrub_prompt_chunk
+        from backend.services.preflight.secret_scrubber import scrub_prompt_chunk
         
         content = "token = ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij"
         result = scrub_prompt_chunk(content)
-        assert result.redaction_count > 0
+        assert len(result[1]) > 0
     
     def test_scrub_database_url(self):
-        from preflight.secret_scrubber import scrub_prompt_chunk
+        from backend.services.preflight.secret_scrubber import scrub_prompt_chunk
         
         content = 'DB_URL = "postgres://user:password123@host:5432/db"'
         result = scrub_prompt_chunk(content)
-        assert result.redaction_count > 0
+        assert len(result[1]) > 0
     
     def test_no_false_positive_on_clean(self):
-        from preflight.secret_scrubber import scrub_prompt_chunk
+        from backend.services.preflight.secret_scrubber import scrub_prompt_chunk
         
         content = "x = calculate_area(width, height)\nreturn x * 2"
         result = scrub_prompt_chunk(content)
-        assert result.redaction_count == 0
-        assert result.content == content
+        assert len(result[1]) == 0
+        assert result[0] == content
     
     def test_scrub_file_function(self):
-        from preflight.secret_scrubber import scrub_file
+        from backend.services.preflight.secret_scrubber import scrub_file
         
         content = (
             "import os\n"
@@ -232,7 +232,7 @@ class TestSecretScrubber:
         )
         
         result = scrub_file(content, "config.py", use_detect_secrets=False)
-        assert result.redaction_count > 0
+        assert len(result[1]) > 0
 
 
 # ─────────────────────────────────────────────────────────────
@@ -244,7 +244,7 @@ class TestAttackMemory:
     
     def test_sqlite_record_and_query(self, tmp_path):
         from memory.attack_memory import SQLiteAttackMemory
-        from schemas.agent_outputs import (
+        from backend.models.agent_outputs import (
             AttackAttempt, AttackResult, FailureClass,
         )
         
@@ -273,7 +273,7 @@ class TestAttackMemory:
     
     def test_family_penalty_scoring(self, tmp_path):
         from memory.attack_memory import SQLiteAttackMemory
-        from schemas.agent_outputs import (
+        from backend.models.agent_outputs import (
             AttackAttempt, AttackResult, FailureClass,
         )
         
@@ -315,7 +315,7 @@ class TestAttackMemory:
     
     def test_infra_indicators(self, tmp_path):
         from memory.attack_memory import SQLiteAttackMemory
-        from schemas.agent_outputs import (
+        from backend.models.agent_outputs import (
             AttackAttempt, AttackResult, FailureClass,
         )
         
@@ -348,7 +348,7 @@ class TestCVECache:
     
     def test_cache_set_and_get(self, tmp_path):
         from cache.cve_cache import CVECache
-        from schemas.agent_outputs import CVE, Severity
+        from backend.models.agent_outputs import CVE, Severity
         
         cache = CVECache(db_path=str(tmp_path / "test_cache.db"))
         
@@ -444,7 +444,7 @@ class TestScanHistory:
 
 class TestTokenLimiter:
     def test_budget_allocation(self):
-        from preflight.token_limiter import TokenBudget
+        from backend.services.preflight.token_limiter import TokenBudget
         
         budget = TokenBudget(max_tokens_total=10000, max_tokens_per_file=5000)
         
@@ -453,7 +453,7 @@ class TestTokenLimiter:
         assert budget.remaining == 7000
     
     def test_budget_cap(self):
-        from preflight.token_limiter import TokenBudget
+        from backend.services.preflight.token_limiter import TokenBudget
         
         budget = TokenBudget(max_tokens_total=5000, max_tokens_per_file=3000)
         
@@ -462,7 +462,7 @@ class TestTokenLimiter:
         assert allocated == 2000  # Only 2000 remaining
     
     def test_chunk_for_prompt(self):
-        from preflight.token_limiter import chunk_for_prompt
+        from backend.services.preflight.token_limiter import chunk_for_prompt
         
         # Short content shouldn't be chunked
         short = "print('hello')"

@@ -38,10 +38,10 @@ from rich.text import Text
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from memory.scan_history import ScanHistory
-from preflight.validator import validate_repo
-from preflight.secret_scrubber import scrub_directory, reset_redaction_log
-from schemas.agent_outputs import PreflightConfig
+from backend.services.memory.scan_history import ScanHistory
+from backend.services.preflight.validator import validate_repo
+from backend.services.preflight.secret_scrubber import scrub_directory, reset_redaction_log
+from backend.models.agent_outputs import PreflightConfig
 
 console = Console()
 load_dotenv()
@@ -74,7 +74,7 @@ def _resolve_repo(repo: str) -> str:
         console.print(f"[cyan]Extracting ZIP: {path.name}[/cyan]")
 
         # Check for zip bomb
-        from preflight.validator import check_zip_bomb
+        from backend.services.preflight.validator import check_zip_bomb
         check_zip_bomb(
             path,
             max_uncompressed_mb=int(os.getenv("MAX_UNCOMPRESSED_MB", "500")),
@@ -208,7 +208,7 @@ def scan(
     resumed = False
 
     if resume_scan_id:
-        from graph.checkpoint import CheckpointManager
+        from backend.orchestrator.checkpoint_manager import CheckpointManager
 
         existing = history.get_scan(resume_scan_id)
         if not existing:
@@ -294,7 +294,7 @@ def scan(
     console.print("\n[bold]Phase 2: Agent Pipeline[/bold]")
 
     try:
-        from graph.pipeline import build_pipeline, create_initial_state
+        from backend.orchestrator.pipeline import build_pipeline, create_initial_state
 
         pipeline = build_pipeline()
         initial_state = create_initial_state(
@@ -308,7 +308,10 @@ def scan(
 
         # Stream pipeline — no spinner, since nodes emit their own status
         console.print("[dim]Pipeline started — streaming agent output…[/dim]\n")
-        final_state = pipeline.invoke(initial_state)
+        config = {"configurable": {"thread_id": scan_id}}
+        
+        import asyncio
+        final_state = asyncio.run(pipeline.ainvoke(initial_state, config=config))
 
         # ── Display final results ─────────────────────────────
         if final_state.get("completed"):
@@ -316,10 +319,11 @@ def scan(
                 "\n[bold green]═══ Pipeline completed successfully ═══[/bold green]"
             )
 
-            agent6 = final_state.get("agent6_output")
-            if agent6:
+            agent6 = final_state.get("agent6_output") # Preserve model access if needed
+            final_report = final_state.get("final_report", {})
+            if final_report:
                 console.print(Panel(
-                    agent6.executive_summary,
+                    final_report.get("executive_summary", "Scan complete."),
                     title="[bold green]Final Executive Summary[/bold green]",
                     border_style="green",
                     padding=(1, 2),
@@ -480,7 +484,7 @@ def report(scan_id: str):
     ))
 
     # Show checkpoints if available
-    from graph.checkpoint import CheckpointManager
+    from backend.orchestrator.checkpoint_manager import CheckpointManager
     cm = CheckpointManager(scan_id)
     cps = cm.list_checkpoints()
 

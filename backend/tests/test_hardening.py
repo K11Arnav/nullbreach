@@ -34,7 +34,7 @@ class TestSafeAgentCall:
     def test_passthrough_valid_output(self):
         """Valid agent output passes through unchanged."""
         from guardrails.safe_call import safe_agent_call
-        from schemas.agent_outputs import ConfidenceScore
+        from backend.models.agent_outputs import ConfidenceScore
 
         cs = ConfidenceScore(
             static_confidence=0.8,
@@ -53,7 +53,7 @@ class TestSafeAgentCall:
     def test_rejects_out_of_range_confidence(self):
         """Confidence scores outside [0,1] are rejected."""
         from guardrails.safe_call import safe_agent_call, GuardrailViolation
-        from schemas.agent_outputs import ConfidenceScore
+        from backend.models.agent_outputs import ConfidenceScore
 
         cs = ConfidenceScore.__new__(ConfidenceScore)
         object.__setattr__(cs, "static_confidence", 1.5)  # Out of range
@@ -68,7 +68,7 @@ class TestSafeAgentCall:
     def test_rejects_negative_confidence(self):
         """Negative confidence is rejected."""
         from guardrails.safe_call import safe_agent_call, GuardrailViolation
-        from schemas.agent_outputs import ConfidenceScore
+        from backend.models.agent_outputs import ConfidenceScore
 
         cs = ConfidenceScore.__new__(ConfidenceScore)
         object.__setattr__(cs, "static_confidence", -0.1)
@@ -83,7 +83,7 @@ class TestSafeAgentCall:
     def test_validates_dict_output(self):
         """Dict output is validated against the Pydantic schema."""
         from guardrails.safe_call import safe_agent_call, GuardrailViolation
-        from schemas.agent_outputs import ConfidenceScore
+        from backend.models.agent_outputs import ConfidenceScore
 
         def mock_agent():
             return {
@@ -99,7 +99,7 @@ class TestSafeAgentCall:
     def test_rejects_invalid_schema(self):
         """Invalid schema data raises GuardrailViolation."""
         from guardrails.safe_call import safe_agent_call, GuardrailViolation
-        from schemas.agent_outputs import ConfidenceScore
+        from backend.models.agent_outputs import ConfidenceScore
 
         def mock_agent():
             return {"invalid_field": "not real"}
@@ -424,8 +424,8 @@ class TestDVWAFixtureDetection:
 
     def test_preflight_passes_dvwa(self, dvwa_path):
         """DVWA fixture should pass pre-flight validation."""
-        from preflight.validator import validate_repo
-        from schemas.agent_outputs import PreflightConfig
+        from backend.services.preflight.validator import validate_repo
+        from backend.models.agent_outputs import PreflightConfig
 
         config = PreflightConfig(
             max_uncompressed_mb=500,
@@ -437,7 +437,7 @@ class TestDVWAFixtureDetection:
     def test_secret_scrubber_finds_dvwa_secrets(self, dvwa_path, tmp_path):
         """Secret scrubber should detect hardcoded credentials in DVWA."""
         import shutil
-        from preflight.secret_scrubber import scrub_directory, reset_redaction_log
+        from backend.services.preflight.secret_scrubber import scrub_directory, reset_redaction_log
 
         # Copy fixture to temp dir (don't modify the original)
         test_dir = tmp_path / "dvwa_copy"
@@ -461,8 +461,8 @@ class TestJuiceShopFixtureDetection:
 
     def test_preflight_passes_juice_shop(self, juice_path):
         """Juice Shop fixture should pass pre-flight validation."""
-        from preflight.validator import validate_repo
-        from schemas.agent_outputs import PreflightConfig
+        from backend.services.preflight.validator import validate_repo
+        from backend.models.agent_outputs import PreflightConfig
 
         config = PreflightConfig(
             max_uncompressed_mb=500,
@@ -482,7 +482,7 @@ class TestMaliciousRepoBlocking:
     def test_secret_detection_in_malicious_repo(self, malicious_path, tmp_path):
         """Pre-flight should detect all planted secrets."""
         import shutil
-        from preflight.secret_scrubber import scrub_directory, reset_redaction_log
+        from backend.services.preflight.secret_scrubber import scrub_directory, reset_redaction_log
 
         test_dir = tmp_path / "malicious_copy"
         shutil.copytree(malicious_path, test_dir)
@@ -522,8 +522,8 @@ class TestMaliciousRepoBlocking:
         except OSError:
             pytest.skip("Cannot create symlinks on this system")
 
-        from preflight.validator import validate_repo
-        from schemas.agent_outputs import PreflightConfig
+        from backend.services.preflight.validator import validate_repo
+        from backend.models.agent_outputs import PreflightConfig
 
         config = PreflightConfig(max_uncompressed_mb=500, max_tokens_per_file=8000)
         # The validator should flag symlink escapes by raising RuntimeError

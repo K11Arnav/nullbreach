@@ -81,7 +81,7 @@ class TestCheckpointManager:
 
     def test_pydantic_model_serialization(self, tmp_path):
         from graph.checkpoint import CheckpointManager
-        from schemas.agent_outputs import ConfidenceScore
+        from backend.models.agent_outputs import ConfidenceScore
 
         cm = CheckpointManager("scan-004", base_dir=tmp_path)
 
@@ -146,7 +146,7 @@ class TestSmartLoopExit:
 
     def test_success_proceeds_to_patch(self):
         from graph.pipeline import should_loop
-        from schemas.agent_outputs import Agent4Output
+        from backend.models.agent_outputs import Agent4Output
 
         agent4 = MagicMock(spec=Agent4Output)
         agent4.successful_exploits = ["exploit-001"]
@@ -157,7 +157,7 @@ class TestSmartLoopExit:
 
     def test_max_loops_exits(self):
         from graph.pipeline import should_loop
-        from schemas.agent_outputs import Agent4Output
+        from backend.models.agent_outputs import Agent4Output
 
         agent4 = MagicMock(spec=Agent4Output)
         agent4.successful_exploits = []
@@ -172,7 +172,7 @@ class TestSmartLoopExit:
 
     def test_low_score_exits_early(self):
         from graph.pipeline import should_loop, STRATEGY_EXIT_THRESHOLD
-        from schemas.agent_outputs import Agent4Output
+        from backend.models.agent_outputs import Agent4Output
 
         agent4 = MagicMock(spec=Agent4Output)
         agent4.successful_exploits = []
@@ -188,7 +188,7 @@ class TestSmartLoopExit:
 
     def test_retry_loops_back(self):
         from graph.pipeline import should_loop
-        from schemas.agent_outputs import Agent4Output
+        from backend.models.agent_outputs import Agent4Output
 
         agent4 = MagicMock(spec=Agent4Output)
         agent4.successful_exploits = []
@@ -204,7 +204,7 @@ class TestSmartLoopExit:
 
     def test_no_retry_proceeds(self):
         from graph.pipeline import should_loop
-        from schemas.agent_outputs import Agent4Output
+        from backend.models.agent_outputs import Agent4Output
 
         agent4 = MagicMock(spec=Agent4Output)
         agent4.successful_exploits = []
@@ -220,7 +220,7 @@ class TestSmartLoopExit:
     def test_threshold_boundary(self):
         """Score exactly at threshold should still loop."""
         from graph.pipeline import should_loop, STRATEGY_EXIT_THRESHOLD
-        from schemas.agent_outputs import Agent4Output
+        from backend.models.agent_outputs import Agent4Output
 
         agent4 = MagicMock(spec=Agent4Output)
         agent4.successful_exploits = []
@@ -237,7 +237,7 @@ class TestSmartLoopExit:
     def test_score_just_below_threshold_exits(self):
         """Score just below threshold exits early."""
         from graph.pipeline import should_loop, STRATEGY_EXIT_THRESHOLD
-        from schemas.agent_outputs import Agent4Output
+        from backend.models.agent_outputs import Agent4Output
 
         agent4 = MagicMock(spec=Agent4Output)
         agent4.successful_exploits = []
