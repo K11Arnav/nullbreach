@@ -19,7 +19,7 @@ nullbreach/
 - **Security Guardrails**: Strict Pydantic validation, payload sanitization, and sandbox enforcement.
 - **Adaptive Exploit Rules**: High-confidence automated strategies with human-in-the-loop triage gates.
 - **Forensic Reporting**: Multi-agent audit logs with delta-aware regression tracking.
-- **Sleek UI**: Minimalist, YC-inspired dashboard for real-time monitoring and triage.
+- **Sleek UI**: Minimalist dashboard for real-time monitoring and triage.
 
 ## Getting Started
 
